@@ -1,76 +1,118 @@
 {% extends "base.html" %}
-{% block title %}About{% endblock %}
+{% block title %}About AcademX{% endblock %}
 
 {% block content %}
-<section class="max-w-[900px] mx-auto px-margin-mobile md:px-margin-desktop py-xl space-y-xl">
+<main class="max-w-[960px] mx-auto px-margin-mobile md:px-margin-desktop py-xl space-y-xl">
 
-  <div class="text-center space-y-sm">
-    <h1 class="font-display text-headline-lg-mobile md:text-display text-on-surface">About AcademX</h1>
-    <p class="font-body-lg text-body-lg text-on-surface-variant max-w-2xl mx-auto">
-      AcademX brings student questions, practice, and learning resources together in one place. Join with a pseudonymous profile, learn at your own pace, and share what helps.
+  <header class="text-center max-w-3xl mx-auto space-y-md">
+    <span class="inline-flex items-center gap-xs rounded-full bg-primary-fixed text-on-primary-fixed px-md py-xs font-label-md text-label-md">
+      Built for students, by a student
+    </span>
+    <h1 class="font-display text-headline-lg-mobile md:text-display text-on-surface">Learning is easier when we learn together.</h1>
+    <p class="font-body-lg text-body-lg text-on-surface-variant">
+      AcademX is a student-focused learning platform that brings doubt-solving, practice, video lessons, previous-year papers and useful study materials into one place.
     </p>
-  </div>
+  </header>
 
-  <!-- Highlights -->
-  <div class="grid grid-cols-1 md:grid-cols-2 gap-md">
-    <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-md card-shadow flex gap-sm hover:-translate-y-1 hover:shadow-md transition-all">
-      <span class="material-symbols-outlined text-primary text-[28px]">visibility_off</span>
-      <div>
-        <h3 class="font-headline-md text-[17px] text-on-surface">Pseudonymous Participation</h3>
-          <p class="font-body-md text-body-md text-on-surface-variant mt-1">Use an AcademX guest ID when asking questions and joining discussions, so your public posts do not show your real name.</p>
-      </div>
-    </div>
-    <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-md card-shadow flex gap-sm hover:-translate-y-1 hover:shadow-md transition-all">
-      <span class="material-symbols-outlined text-primary text-[28px]">forum</span>
-      <div>
-        <h3 class="font-headline-md text-[17px] text-on-surface">Real Doubt-Solving</h3>
-        <p class="font-body-md text-body-md text-on-surface-variant mt-1">Ask questions, share answers, and mark helpful solutions in a student-to-student learning space.</p>
-      </div>
-    </div>
-    <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-md card-shadow flex gap-sm hover:-translate-y-1 hover:shadow-md transition-all">
-      <span class="material-symbols-outlined text-primary text-[28px]">quiz</span>
-      <div>
-        <h3 class="font-headline-md text-[17px] text-on-surface">Quizzes That Test You</h3>
-        <p class="font-body-md text-body-md text-on-surface-variant mt-1">Practice with quizzes, review your results, and use explanations to understand the questions.</p>
-      </div>
-    </div>
-    <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-md card-shadow flex gap-sm hover:-translate-y-1 hover:shadow-md transition-all">
-      <span class="material-symbols-outlined text-primary text-[28px]">auto_stories</span>
-      <div>
-        <h3 class="font-headline-md text-[17px] text-on-surface">Study &amp; Exam Materials</h3>
-        <p class="font-body-md text-body-md text-on-surface-variant mt-1">Browse approved notes and study resources, read supported PDFs and images in AcademX, and find approved past exam papers.</p>
-      </div>
-    </div>
-    <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-md card-shadow flex gap-sm hover:-translate-y-1 hover:shadow-md transition-all">
-      <span class="material-symbols-outlined text-primary text-[28px]">play_circle</span>
-      <div>
-        <h3 class="font-headline-md text-[17px] text-on-surface">Curated Video Playlists</h3>
-        <p class="font-body-md text-body-md text-on-surface-variant mt-1">
-          Explore YouTube study playlists from AcademX and track progress through videos in a playlist.
-          Playback is provided by YouTube and follows its availability and policies.
-        </p>
-      </div>
-    </div>
-    <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-md card-shadow flex gap-sm hover:-translate-y-1 hover:shadow-md transition-all">
-      <span class="material-symbols-outlined text-primary text-[28px]">groups</span>
-      <div>
-        <h3 class="font-headline-md text-[17px] text-on-surface">Collaborative Learning</h3>
-        <p class="font-body-md text-body-md text-on-surface-variant mt-1">Share resources, answer questions, and learn from other students across the AcademX community.</p>
-      </div>
-    </div>
-  </div>
-
-  <!-- Meet the founder -->
-  <div class="bg-gradient-to-br from-primary-fixed/40 to-secondary-fixed/20 border border-outline-variant rounded-xl p-lg text-center space-y-sm">
-    <div class="w-20 h-20 rounded-full bg-primary mx-auto flex items-center justify-center text-on-primary font-display text-headline-md font-bold">M</div>
-    <h2 class="font-headline-md text-headline-md text-on-surface">Meet the Founder</h2>
-    <p class="font-body-md text-body-md text-on-surface-variant max-w-lg mx-auto">
-      AcademX is built and maintained by <a href="https://mahesh-portfolio-v1.netlify.app">Mahesh Ranjan Patra</a>, a Mathematics student at Pondicherry University. It started from a simple, familiar feeling — hesitating to ask a doubt out loud — and grew into a small effort to make that easier for other students too.
+  <section aria-labelledby="mission-title" class="bg-surface-container-lowest border border-outline-variant rounded-2xl p-lg md:p-xl card-shadow space-y-sm">
+    <h2 id="mission-title" class="font-headline-md text-headline-md text-on-surface">Why AcademX exists</h2>
+    <p class="font-body-md text-body-md text-on-surface-variant">
+      A student should not have to stay stuck because they feel uncomfortable asking a question. AcademX was started to make it easier to ask doubts, exchange explanations and find learning resources without making the process complicated.
     </p>
-    <a href="{{ url_for('pages.contact') }}" class="inline-flex items-center gap-xs bg-primary text-on-primary hover:bg-surface-tint transition-all rounded-lg px-md py-sm font-label-md text-label-md mt-sm">
-      <span class="material-symbols-outlined text-[18px]">mail</span> Get in Touch
+    <p class="font-body-md text-body-md text-on-surface-variant">
+      The goal is simple: make helpful academic resources easier to discover and give students a place to contribute to one another's learning.
+    </p>
+  </section>
+
+  <section aria-labelledby="features-title" class="space-y-md">
+    <div class="text-center space-y-xs">
+      <h2 id="features-title" class="font-display text-headline-md text-on-surface">Everything in one learning space</h2>
+      <p class="font-body-md text-body-md text-on-surface-variant">Tools designed around the way students study and help each other.</p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-md">
+      <article class="bg-surface-container-lowest border border-outline-variant rounded-xl p-md card-shadow flex gap-sm">
+        <span class="material-symbols-outlined text-primary text-[28px]" aria-hidden="true">forum</span>
+        <div>
+          <h3 class="font-headline-md text-[17px] text-on-surface">Ask doubts and share answers</h3>
+          <p class="font-body-md text-body-md text-on-surface-variant mt-1">Post academic questions, discuss solutions and let question authors mark helpful answers.</p>
+        </div>
+      </article>
+
+      <article class="bg-surface-container-lowest border border-outline-variant rounded-xl p-md card-shadow flex gap-sm">
+        <span class="material-symbols-outlined text-primary text-[28px]" aria-hidden="true">quiz</span>
+        <div>
+          <h3 class="font-headline-md text-[17px] text-on-surface">Practice with quizzes</h3>
+          <p class="font-body-md text-body-md text-on-surface-variant mt-1">Test your understanding with multiple-choice questions and review your attempt results.</p>
+        </div>
+      </article>
+
+      <article class="bg-surface-container-lowest border border-outline-variant rounded-xl p-md card-shadow flex gap-sm">
+        <span class="material-symbols-outlined text-primary text-[28px]" aria-hidden="true">play_circle</span>
+        <div>
+          <h3 class="font-headline-md text-[17px] text-on-surface">Curated video lessons</h3>
+          <p class="font-body-md text-body-md text-on-surface-variant mt-1">Explore study playlists and keep track of completed videos. Video playback is provided by YouTube and follows its availability and policies.</p>
+        </div>
+      </article>
+
+      <article class="bg-surface-container-lowest border border-outline-variant rounded-xl p-md card-shadow flex gap-sm">
+        <span class="material-symbols-outlined text-primary text-[28px]" aria-hidden="true">description</span>
+        <div>
+          <h3 class="font-headline-md text-[17px] text-on-surface">Study materials and notes</h3>
+          <p class="font-body-md text-body-md text-on-surface-variant mt-1">Find shared notes, syllabi, handouts and other approved academic resources, with an in-site reader for supported documents.</p>
+        </div>
+      </article>
+
+      <article class="bg-surface-container-lowest border border-outline-variant rounded-xl p-md card-shadow flex gap-sm">
+        <span class="material-symbols-outlined text-primary text-[28px]" aria-hidden="true">history_edu</span>
+        <div>
+          <h3 class="font-headline-md text-[17px] text-on-surface">Previous-year question papers</h3>
+          <p class="font-body-md text-body-md text-on-surface-variant mt-1">Browse approved past papers to understand exam patterns and prepare more purposefully.</p>
+        </div>
+      </article>
+
+      <article class="bg-surface-container-lowest border border-outline-variant rounded-xl p-md card-shadow flex gap-sm">
+        <span class="material-symbols-outlined text-primary text-[28px]" aria-hidden="true">upload_file</span>
+        <div>
+          <h3 class="font-headline-md text-[17px] text-on-surface">Contribute to the library</h3>
+          <p class="font-body-md text-body-md text-on-surface-variant mt-1">Students can submit useful materials and playlists. Submissions are reviewed before being published.</p>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="privacy-title" class="rounded-2xl border border-outline-variant bg-surface-container-low p-lg md:p-xl space-y-sm">
+    <div class="flex items-center gap-sm">
+      <span class="material-symbols-outlined text-primary text-[26px]" aria-hidden="true">shield</span>
+      <h2 id="privacy-title" class="font-headline-md text-headline-md text-on-surface">A note about pseudonymity</h2>
+    </div>
+    <p class="font-body-md text-body-md text-on-surface-variant">
+      AcademX uses guest profiles with generated IDs instead of asking students to create a conventional account with an email address or password. This lets students participate under a pseudonym, but it is not a guarantee of complete anonymity. Posts may be publicly visible, and activity is associated with the guest profile that created it.
+    </p>
+    <a href="{{ url_for('pages.policy') }}" class="inline-flex items-center gap-xs text-primary font-label-md text-label-md hover:underline">
+      Read the Privacy Policy
+      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
     </a>
-  </div>
+  </section>
 
-</section>
+  <section aria-labelledby="founder-title" class="bg-gradient-to-br from-primary-fixed/40 to-secondary-fixed/20 border border-outline-variant rounded-2xl p-lg md:p-xl text-center space-y-sm">
+    <div class="w-20 h-20 rounded-full bg-primary mx-auto flex items-center justify-center text-on-primary font-display text-headline-md font-bold" aria-hidden="true">M</div>
+    <h2 id="founder-title" class="font-headline-md text-headline-md text-on-surface">The person behind AcademX</h2>
+    <p class="font-body-md text-body-md text-on-surface-variant max-w-2xl mx-auto">
+      AcademX is independently built and maintained by <strong>Mahesh Ranjan Patra</strong>, a Mathematics student at Pondicherry University. What began as an idea to make asking academic doubts less intimidating has grown into a practical project for sharing knowledge and study resources.
+    </p>
+    <p class="font-body-md text-body-md text-on-surface-variant max-w-2xl mx-auto">
+      It is a student-built project, developed and improved over time with the needs and feedback of its users in mind.
+    </p>
+    <div class="flex flex-wrap justify-center gap-sm pt-sm">
+      <a href="https://github.com/Maheshranjanpatra" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-xs bg-surface-container-lowest border border-outline-variant text-on-surface rounded-lg px-md py-sm font-label-md text-label-md hover:border-primary transition-colors">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">code</span> GitHub
+      </a>
+      <a href="{{ url_for('pages.contact') }}" class="inline-flex items-center gap-xs bg-primary text-on-primary hover:opacity-90 transition-all rounded-lg px-md py-sm font-label-md text-label-md">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">mail</span> Contact
+      </a>
+    </div>
+  </section>
+
+</main>
 {% endblock %}
