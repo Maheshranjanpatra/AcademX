@@ -50,14 +50,20 @@
                 <a href="{{ url_for('admin.videos') }}" class="nav-item {% if request.endpoint == 'admin.videos' %}active{% endif %}">
                     <span class="material-symbols-outlined">play_circle</span>
                     <span class="nav-label">Videos</span>
+                    {% if sidebar_pending_playlists %}
+                    <span class="badge badge-pending">{{ sidebar_pending_playlists }}</span>
+                    {% endif %}
                 </a>
                 <a href="{{ url_for('admin.materials') }}" class="nav-item {% if request.endpoint == 'admin.materials' %}active{% endif %}">
                     <span class="material-symbols-outlined">auto_stories</span>
                     <span class="nav-label">Materials</span>
+                    {% if sidebar_pending_materials %}
+                    <span class="badge badge-pending">{{ sidebar_pending_materials }}</span>
+                    {% endif %}
                 </a>
             </nav>
             <div class="sidebar-footer">
-                <a href="{{ url_for('admin.dashboard') }}" class="nav-item">
+                <a href="{{ url_for('admin.settings') }}" class="nav-item {% if request.endpoint == 'admin.settings' %}active{% endif %}">
                     <span class="material-symbols-outlined">settings</span>
                     <span class="nav-label">Settings</span>
                 </a>
@@ -75,25 +81,13 @@
             <header class="topbar">
                 <div class="topbar-left">
                     <button id="sidebar-toggle" class="icon-btn"><span class="material-symbols-outlined">menu</span></button>
-                    <button onclick="history.back()" class="icon-btn" title="Go back">
-                        <span class="material-symbols-outlined">arrow_back</span>
-                    </button>
                     <h1 class="page-title">{% block page_title %}Dashboard{% endblock %}</h1>
-                </div>
-                <div class="topbar-center">
-                    <div class="search-bar">
-                        <span class="material-symbols-outlined">search</span>
-                        <input type="text" placeholder="Global search...">
-                    </div>
                 </div>
                 <div class="topbar-right">
                     <button id="theme-toggle" class="icon-btn"><span class="material-symbols-outlined" id="theme-icon">dark_mode</span></button>
-                    <button class="icon-btn notification-btn">
-                        <span class="material-symbols-outlined">notifications</span>
-                        <span class="notification-dot"></span>
-                    </button>
-                    <div class="profile-dropdown">
-                        <img src="https://ui-avatars.com/api/?name=Admin&background=0058be&color=fff" alt="Admin" class="avatar">
+                    <div class="admin-identity">
+                        <span class="material-symbols-outlined" aria-hidden="true">admin_panel_settings</span>
+                        <span>{{ current_user.name or 'Administrator' }}</span>
                     </div>
                 </div>
             </header>

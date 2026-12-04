@@ -1,0 +1,338 @@
+{% extends "base.html" %}
+{% block title %}Reading {{ material.title }}{% endblock %}
+
+{% block extra_head %}
+<style>
+  .material-reading-page { font-family: 'Inter', sans-serif; }
+  .material-reader { height: calc(100vh - 210px); min-height: 480px; }
+  .reader-toolbar { position: sticky; top: 0; z-index: 20; }
+  .reader-canvas-wrap { overflow: auto; background: #f1f3f6; }
+  #imagePreview { display: block; margin: 20px auto; max-width: none; box-shadow: 0 3px 14px rgba(25,35,55,.16); }
+  .pdf-pages { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 18px 12px 36px; }
+  .pdf-page { flex: none; background: #fff; box-shadow: 0 3px 14px rgba(25,35,55,.16); }
+  .pdf-page canvas { display: block; }
+  #imagePreview { transform-origin: top center; }
+  .reader-control { display: inline-flex; align-items: center; justify-content: center; min-width: 38px; min-height: 38px; color: #343a46; border: 1px solid transparent; }
+  .reader-control:hover { background: #eef2f8; border-color: #d7dce5; }
+  .reader-control:focus-visible { outline: 2px solid #0058be; outline-offset: 2px; }
+  .reader-control svg { width: 19px; height: 19px; }
+  .reader-control:disabled { opacity: .4; cursor: not-allowed; }
+  #goToPage:disabled { opacity: .5; cursor: wait; }
+  #readerShell:fullscreen { display: flex; flex-direction: column; width: 100%; height: 100%; padding: 12px; background: #fff; }
+  #readerShell:fullscreen #readerPanel { flex: 1; height: auto; min-height: 0; }
+  @media (max-width: 640px) {
+    .material-reader { height: calc(100vh - 185px); min-height: 420px; }
+    .reader-toolbar { gap: 6px; }
+    .reader-toolbar > div:last-child { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
+    .reader-control { min-width: 34px; min-height: 34px; }
+    .pdf-pages { padding: 10px 6px 24px; gap: 12px; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<main class="material-reading-page max-w-[1280px] mx-auto w-full px-margin-mobile md:px-margin-desktop py-md">
+  <div id="readerShell">
+  <div class="reader-toolbar flex flex-wrap items-center justify-between gap-sm bg-surface-container-lowest border border-outline-variant rounded-t-xl px-sm py-sm">
+    <a href="{{ url_for('materials.material_details', material_id=material.id) }}" class="inline-flex items-center gap-xs text-primary font-label-md text-label-md">
+      <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+      <span class="hidden sm:inline">Details</span>
+    </a>
+    <p class="font-body-md text-sm font-semibold text-on-surface truncate max-w-[36%]" title="{{ material.title }}">{{ material.title }}</p>
+    <div class="flex items-center gap-1">
+      {% if material.material_type == 'pdf' or material.preview_path %}
+      <button id="prevPage" type="button" class="reader-control rounded-lg" aria-label="Previous page" title="Previous page" disabled>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+      </button>
+      <label class="sr-only" for="pageInput">Go to page</label>
+      <input id="pageInput" type="number" min="1" value="1" inputmode="numeric" class="w-14 px-2 py-1 text-sm text-center text-on-surface bg-surface border border-outline-variant rounded-md" aria-label="Page number" disabled>
+      <span class="text-xs text-on-surface-variant">of <span id="pageTotal">1</span></span>
+      <button id="goToPage" type="button" class="px-2.5 py-1.5 rounded-md bg-primary text-on-primary text-xs font-semibold hover:opacity-90" disabled>Go</button>
+      <button id="nextPage" type="button" class="reader-control rounded-lg" aria-label="Next page" title="Next page" disabled>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+      </button>
+      {% endif %}
+      <button id="zoomOut" type="button" class="reader-control rounded-lg" aria-label="Zoom out" title="Zoom out">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M8 11h6"/></svg>
+      </button>
+      <button id="zoomIn" type="button" class="reader-control rounded-lg" aria-label="Zoom in" title="Zoom in">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M11 8v6M8 11h6"/></svg>
+      </button>
+      <button id="fitWidth" type="button" class="reader-control rounded-lg" aria-label="Fit to width" title="Fit to width">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3"/><path d="M8 12h8M8 12l3-3M8 12l3 3M16 12l-3-3M16 12l-3 3"/></svg>
+      </button>
+      <button id="fullscreen" type="button" class="reader-control rounded-lg" aria-label="Enter fullscreen" title="Fullscreen">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div id="readerPanel" class="material-reader reader-canvas-wrap border border-t-0 border-outline-variant rounded-b-xl">
+    {% if material.material_type in ['jpg', 'png'] %}
+      <img id="imagePreview" src="{{ url_for('materials.material_file', material_id=material.id) }}" alt="{{ material.title }}">
+    {% elif material.material_type == 'pdf' or material.preview_path %}
+      <div id="pdfPages" class="pdf-pages" aria-label="PDF pages"></div>
+    {% else %}
+      <div class="h-full flex items-center justify-center p-lg text-center">
+        <div>
+          <svg aria-hidden="true" class="mx-auto text-on-surface-variant" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>
+          <p class="mt-sm text-on-surface-variant font-body-md">A PDF preview could not be generated for this DOCX file.</p>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+(function () {
+  const fileUrl = {{ url_for('materials.material_file', material_id=material.id)|tojson }};
+  const panel = document.getElementById('readerPanel');
+  const readerShell = document.getElementById('readerShell');
+  const pagesContainer = document.getElementById('pdfPages');
+  const image = document.getElementById('imagePreview');
+  const pageInput = document.getElementById('pageInput');
+  const pageTotal = document.getElementById('pageTotal');
+  const previousButton = document.getElementById('prevPage');
+  const nextButton = document.getElementById('nextPage');
+  const goToPageButton = document.getElementById('goToPage');
+  let scale = 1;
+  let pdfDoc = null;
+  let pageNumber = 1;
+  let pageItems = [];
+  let renderTasks = new Map();
+  let renderedPages = new Set();
+  let renderGeneration = 0;
+  let scrollFrame = false;
+
+  const fullscreenButton = document.getElementById('fullscreen');
+  fullscreenButton.addEventListener('click', () => {
+    if (!document.fullscreenElement) readerShell.requestFullscreen?.();
+    else document.exitFullscreen?.();
+  });
+  document.addEventListener('fullscreenchange', () => {
+    fullscreenButton.setAttribute('aria-label', document.fullscreenElement ? 'Exit fullscreen' : 'Enter fullscreen');
+    fullscreenButton.title = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
+  });
+
+  function setScale(nextScale) {
+    scale = Math.max(image ? 0.1 : 0.5, Math.min(3, nextScale));
+    if (image && image.naturalWidth) {
+      image.style.width = `${Math.round(image.naturalWidth * scale)}px`;
+      image.style.height = 'auto';
+    }
+    if (pdfDoc) {
+      updatePlaceholderSizes();
+      resetRenderedPages();
+      renderVisiblePages();
+    }
+  }
+
+  document.getElementById('zoomIn').addEventListener('click', () => setScale(scale + 0.25));
+  document.getElementById('zoomOut').addEventListener('click', () => setScale(scale - 0.25));
+
+  if (image) {
+    function fitImageInitially() {
+      scale = Math.min(1, (panel.clientWidth - 40) / image.naturalWidth);
+      setScale(scale);
+    }
+    image.addEventListener('load', fitImageInitially);
+    if (image.complete && image.naturalWidth) fitImageInitially();
+  }
+
+  document.getElementById('fitWidth').addEventListener('click', async () => {
+    if (image && image.naturalWidth) {
+      setScale(Math.min(1, (panel.clientWidth - 40) / image.naturalWidth));
+      return;
+    }
+    if (!pdfDoc) return;
+    const page = await pdfDoc.getPage(pageNumber);
+    const baseViewport = page.getViewport({ scale: 1 });
+    setScale((panel.clientWidth - 48) / baseViewport.width);
+  });
+
+  if (!pagesContainer) return;
+  if (!window.pdfjsLib) {
+    pageInput.disabled = true;
+    goToPageButton.disabled = true;
+    pageTotal.textContent = '—';
+    panel.innerHTML = '<p class="p-lg text-center text-on-surface-variant">The document viewer could not start. Please refresh the page or try again later.</p>';
+    return;
+  }
+
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const pagesBeingRendered = new Set();
+
+  async function renderPage(pageNumberToRender) {
+    if (!pdfDoc || renderedPages.has(pageNumberToRender) || pagesBeingRendered.has(pageNumberToRender)) return;
+    const item = pageItems[pageNumberToRender - 1];
+    const generation = renderGeneration;
+    pagesBeingRendered.add(pageNumberToRender);
+    try {
+      const page = await pdfDoc.getPage(pageNumberToRender);
+      if (generation !== renderGeneration) return;
+      const viewport = page.getViewport({ scale });
+      item.wrapper.style.width = `${viewport.width}px`;
+      item.wrapper.style.height = `${viewport.height}px`;
+      item.canvas.width = Math.ceil(viewport.width);
+      item.canvas.height = Math.ceil(viewport.height);
+      item.canvas.style.width = `${viewport.width}px`;
+      item.canvas.style.height = `${viewport.height}px`;
+      const task = page.render({ canvasContext: item.canvas.getContext('2d'), viewport });
+      renderTasks.set(pageNumberToRender, task);
+      await task.promise;
+      if (generation === renderGeneration) renderedPages.add(pageNumberToRender);
+    } finally {
+      if (generation === renderGeneration) {
+        pagesBeingRendered.delete(pageNumberToRender);
+        renderTasks.delete(pageNumberToRender);
+      }
+    }
+  }
+
+  function resetRenderedPages() {
+    renderGeneration++;
+    pagesBeingRendered.clear();
+    pageItems.forEach(item => {
+      const task = renderTasks.get(item.number);
+      if (task) task.cancel();
+      renderTasks.delete(item.number);
+      renderedPages.delete(item.number);
+      item.canvas.width = 0;
+      item.canvas.height = 0;
+    });
+    updatePlaceholderSizes();
+  }
+
+  function updatePlaceholderSizes() {
+    const firstPage = pageItems[0];
+    if (!firstPage) return;
+    const width = firstPage.baseWidth * scale;
+    const height = firstPage.baseHeight * scale;
+    pageItems.forEach(item => {
+      if (!renderedPages.has(item.number)) {
+        item.wrapper.style.width = `${width}px`;
+        item.wrapper.style.height = `${height}px`;
+      }
+    });
+  }
+
+  function renderVisiblePages() {
+    if (!pdfDoc) return;
+    pageItems.forEach(item => {
+      if (Math.abs(item.number - pageNumber) <= 2) {
+        renderPage(item.number).catch(error => {
+          if (error?.name !== 'RenderingCancelledException') {
+            panel.setAttribute('aria-label', 'Unable to render a page in this document');
+          }
+        });
+      } else if (renderedPages.has(item.number) || renderTasks.has(item.number)) {
+        const task = renderTasks.get(item.number);
+        if (task) task.cancel();
+        renderTasks.delete(item.number);
+        renderedPages.delete(item.number);
+        item.canvas.width = 0;
+        item.canvas.height = 0;
+      }
+    });
+  }
+
+  function updateCurrentPage() {
+    if (!pageItems.length) return;
+    const focusY = panel.getBoundingClientRect().top + panel.clientHeight * 0.35;
+    let nearest = pageItems[0];
+    let nearestDistance = Infinity;
+    pageItems.forEach(item => {
+      const rect = item.wrapper.getBoundingClientRect();
+      const distance = focusY < rect.top ? rect.top - focusY : focusY > rect.bottom ? focusY - rect.bottom : 0;
+      if (distance < nearestDistance) {
+        nearest = item;
+        nearestDistance = distance;
+      }
+    });
+    pageNumber = nearest.number;
+    pageInput.value = String(pageNumber);
+    previousButton.disabled = pageNumber <= 1;
+    nextButton.disabled = pageNumber >= pdfDoc.numPages;
+    renderVisiblePages();
+  }
+
+  function scrollToPage(targetPage) {
+    pageNumber = targetPage;
+    pageInput.value = String(pageNumber);
+    pageItems[targetPage - 1].wrapper.scrollIntoView({ block: 'start', behavior: 'auto' });
+    renderVisiblePages();
+  }
+
+  function goToEnteredPage() {
+    const requestedPage = Number.parseInt(pageInput.value, 10);
+    if (!Number.isInteger(requestedPage) || requestedPage < 1 || requestedPage > pdfDoc.numPages) {
+      pageInput.setCustomValidity(`Enter a page number from 1 to ${pdfDoc.numPages}.`);
+      pageInput.reportValidity();
+      pageInput.setCustomValidity('');
+      return;
+    }
+    scrollToPage(requestedPage);
+  }
+
+  previousButton.addEventListener('click', () => {
+    if (pageNumber > 1) scrollToPage(pageNumber - 1);
+  });
+  nextButton.addEventListener('click', () => {
+    if (pageNumber < pdfDoc.numPages) scrollToPage(pageNumber + 1);
+  });
+  goToPageButton.addEventListener('click', goToEnteredPage);
+  pageInput.addEventListener('keydown', event => {
+    if (event.key === 'Enter') goToEnteredPage();
+  });
+  panel.addEventListener('scroll', () => {
+    if (scrollFrame) return;
+    scrollFrame = true;
+    requestAnimationFrame(() => {
+      updateCurrentPage();
+      scrollFrame = false;
+    });
+  });
+
+  pdfjsLib.getDocument({ url: fileUrl, withCredentials: true }).promise
+    .then(async pdfDocument => {
+      pdfDoc = pdfDocument;
+      const firstPage = await pdfDoc.getPage(1);
+      const baseViewport = firstPage.getViewport({ scale: 1 });
+      scale = Math.min(1.25, (panel.clientWidth - 48) / baseViewport.width);
+      pageTotal.textContent = String(pdfDoc.numPages);
+      pageInput.max = String(pdfDoc.numPages);
+      pageInput.disabled = false;
+      goToPageButton.disabled = false;
+
+      for (let number = 1; number <= pdfDoc.numPages; number++) {
+        const wrapper = document.createElement('div');
+        const canvas = document.createElement('canvas');
+        const width = baseViewport.width * scale;
+        const height = baseViewport.height * scale;
+        canvas.width = 0;
+        canvas.height = 0;
+        wrapper.className = 'pdf-page';
+        wrapper.setAttribute('role', 'group');
+        wrapper.setAttribute('aria-label', `Page ${number}`);
+        wrapper.style.width = `${width}px`;
+        wrapper.style.height = `${height}px`;
+        wrapper.appendChild(canvas);
+        pagesContainer.appendChild(wrapper);
+        pageItems.push({ number, wrapper, canvas, baseWidth: baseViewport.width, baseHeight: baseViewport.height });
+      }
+      updateCurrentPage();
+    })
+    .catch(() => {
+      pageInput.disabled = true;
+      goToPageButton.disabled = true;
+      pageTotal.textContent = '—';
+      panel.setAttribute('aria-label', 'Unable to load this document');
+      panel.innerHTML = '<p class="p-lg text-center text-on-surface-variant">Unable to load this document. Please return to the details page and try again.</p>';
+    });
+})();
+</script>
+{% endblock %}

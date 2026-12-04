@@ -1,14 +1,35 @@
 import boto3
 import time
+import os
+import subprocess
+import tempfile
+from pathlib import Path
+from shutil import which as shutil_which
 from botocore.config import Config as BotoConfig
 from flask import current_app
 from app.utils.validators import YOUTUBE_ID_RE
 
-def save_file(file_storage, subfolder):
-    """Upload file to Backblaze B2 (S3-compatible).
-    Returns a presigned public URL that expires in 7 days.
-    (Regenerated on each page load for security.)"""
-    s3 = boto3.client(
+
+def detect_material_type(file_storage):
+    filename = (file_storage.filename or "").lower()
+    extension = os.path.splitext(filename)[1].lstrip(".")
+    if extension == "jpeg":
+        extension = "jpg"
+    if extension in {"pdf", "jpg", "png", "docx"}:
+        return extension
+
+    content_type = (file_storage.mimetype or "").lower()
+    mapping = {
+        "application/pdf": "pdf",
+        "image/jpeg": "jpg",
+        "image/png": "png",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+    }
+    return mapping.get(content_type)
+
+
+def get_b2_client():
+    return boto3.client(
         "s3",
         endpoint_url=current_app.config["B2_ENDPOINT"],
         aws_access_key_id=current_app.config["B2_KEY_ID"],
@@ -16,6 +37,45 @@ def save_file(file_storage, subfolder):
         config=BotoConfig(signature_version="s3v4"),
         region_name=current_app.config["B2_REGION"],
     )
+
+
+def convert_docx_to_pdf(file_storage, subfolder):
+    """Convert a DOCX using LibreOffice and upload the generated PDF."""
+    if detect_material_type(file_storage) != "docx" or not shutil_which("libreoffice"):
+        return None
+
+    file_storage.seek(0)
+    with tempfile.TemporaryDirectory(prefix="academx-docx-") as temp_dir:
+        source = Path(temp_dir) / "source.docx"
+        source.write_bytes(file_storage.read())
+        try:
+            subprocess.run(
+                ["libreoffice", "--headless", "--convert-to", "pdf", "--outdir", temp_dir, str(source)],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=120,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return None
+
+        converted = Path(temp_dir) / "source.pdf"
+        if not converted.exists():
+            return None
+
+        from werkzeug.datastructures import FileStorage
+        converted_storage = FileStorage(
+            stream=converted.open("rb"),
+            filename="preview.pdf",
+            content_type="application/pdf",
+        )
+        return save_file(converted_storage, subfolder)
+
+def save_file(file_storage, subfolder):
+    """Upload file to Backblaze B2 (S3-compatible).
+    Returns a presigned public URL that expires in 7 days.
+    (Regenerated on each page load for security.)"""
+    s3 = get_b2_client()
     def _no_expect(params, **kwargs):
         params["headers"].pop("Expect", None)
     s3.meta.events.register("before-call.s3", _no_expect)
@@ -114,7 +174,7 @@ def get_animation_copy(stage, done=None, total=None):
         message += f" ({done}/{total} videos watched)"
     return title, message
 
-def get_file_url(key, expires_in=604800):
+def get_file_url(key, expires_in=900):
     """Generate a presigned URL for a B2 file.
     Default expiry: 7 days (604800 seconds)."""
     if not key:
@@ -123,14 +183,7 @@ def get_file_url(key, expires_in=604800):
     if key.startswith("http://") or key.startswith("https://"):
         return key
 
-    s3 = boto3.client(
-        "s3",
-        endpoint_url=current_app.config["B2_ENDPOINT"],
-        aws_access_key_id=current_app.config["B2_KEY_ID"],
-        aws_secret_access_key=current_app.config["B2_APPLICATION_KEY"],
-        config=BotoConfig(signature_version="s3v4"),
-        region_name=current_app.config["B2_REGION"],
-    )
+    s3 = get_b2_client()
 
     try:
         url = s3.generate_presigned_url(

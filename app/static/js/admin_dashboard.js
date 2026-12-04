@@ -33,42 +33,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // --- Chart.js Initialization ---
-    const ctx = document.getElementById('userChart');
-    let userChart;
-
-    if (ctx) {
-        const isDark = htmlElement.classList.contains('dark');
-        const gridColor = isDark ? '#2a2d3a' : '#e1e2ec';
-        const textColor = isDark ? '#a5a9b8' : '#424754';
-
-        userChart = new Chart(ctx, {
-            type: 'line',
-            data: {
-                labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
-                datasets: [{
-                    label: 'New Users',
-                    data: [12, 19, 15, 25, 22, 30, 45],
-                    borderColor: '#0058be',
-                    backgroundColor: 'rgba(0, 88, 190, 0.1)',
-                    tension: 0.4,
-                    fill: true
-                }]
-            },
-            options: {
-                responsive: true,
-                plugins: { legend: { display: false } },
-                scales: {
-                    x: { grid: { color: gridColor }, ticks: { color: textColor } },
-                    y: { grid: { color: gridColor }, ticks: { color: textColor } }
-                }
-            }
-        });
-    }
-
-    // Helper colors on theme switch
     function updateChartTheme(isDark) {
-        if(!userChart) return;
+        const userChart = window.adminUserChart;
+        if (!userChart) return;
         const gridColor = isDark ? '#2a2d3a' : '#e1e2ec';
         const textColor = isDark ? '#a5a9b8' : '#424754';
 

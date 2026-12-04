@@ -46,7 +46,7 @@ class MaterialUploadForm(FlaskForm):
         validators=[Optional(), Length(max=500)]
     )
     file = FileField(
-        "Upload File (PDF / Image / Word)",
+        "Upload File (PDF / JPG / PNG / DOCX)",
         validators=[
             FileAllowed(["pdf", "jpg", "jpeg", "png", "docx"], "PDF, JPG, PNG, or DOCX files only!"),
             validate_file_size

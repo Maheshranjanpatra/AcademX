@@ -168,7 +168,7 @@ class GuestAuthAndModerationTests(unittest.TestCase):
         self.assertIn("User_1234", message)
 
     def test_admin_login_is_rate_limited(self):
-        for _ in range(5):
+        for _ in range(3):
             response = self.client.post(
                 "/admin-login",
                 data={"username": "test-admin", "password": "wrong-password"},
@@ -180,6 +180,29 @@ class GuestAuthAndModerationTests(unittest.TestCase):
             data={"username": "test-admin", "password": "wrong-password"},
         )
         self.assertEqual(response.status_code, 429)
+        self.assertEqual(response.headers["Retry-After"], "900")
+
+    def test_admin_dashboard_and_read_only_settings_render(self):
+        response = self.client.post(
+            "/admin-login",
+            data={
+                "username": TestConfig.ADMIN_USERNAME,
+                "password": TestConfig.ADMIN_PASSWORD,
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+
+        dashboard = self.client.get("/admin/")
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertIn(b"Pending Materials", dashboard.data)
+        self.assertIn(b"Create Video Playlist", dashboard.data)
+        self.assertIn(b"Review Pending Materials", dashboard.data)
+        self.assertEqual(dashboard.data.count(b"window.adminUserChart = new Chart"), 1)
+
+        settings = self.client.get("/admin/settings")
+        self.assertEqual(settings.status_code, 200)
+        self.assertIn(b"3 attempts per 15 minutes", settings.data)
+        self.assertIn(b"Server environment", settings.data)
 
     def test_user_uploads_are_private_until_approved_then_public(self):
         guest = self._sign_in_guest()
@@ -306,6 +329,92 @@ class GuestAuthAndModerationTests(unittest.TestCase):
             self.assertIn(b"Physics Notes", public_client.get("/materials/").data)
             self.assertIn(b"External Notes", public_client.get("/materials/").data)
             self.assertIn(b"Calculus Lectures", public_client.get("/video/").data)
+
+    def test_material_pdf_uses_authenticated_range_enabled_file_route(self):
+        guest = self._sign_in_guest()
+        self.app.config["B2_BUCKET_NAME"] = "test-bucket"
+        from app.models.material import Material
+
+        with self.app.app_context():
+            approved = Material(
+                uploaded_by=guest.id,
+                title="Approved PDF",
+                subject="Physics",
+                description="Lecture notes covering the laws of motion.",
+                material_type="pdf",
+                file_path="nymora/materials/approved.pdf",
+                status="approved",
+            )
+            pending = Material(
+                uploaded_by=guest.id,
+                title="Pending PDF",
+                subject="Physics",
+                material_type="pdf",
+                file_path="nymora/materials/pending.pdf",
+                status="pending",
+            )
+            db.session.add_all([approved, pending])
+            db.session.commit()
+            approved_id = approved.id
+            pending_id = pending.id
+
+        class FakeBody:
+            def __init__(self, content):
+                self.content = content
+
+            def iter_chunks(self, chunk_size):
+                yield self.content
+
+            def close(self):
+                pass
+
+        class FakeB2:
+            content = b"%PDF-1.7 sample document"
+
+            def head_object(self, **kwargs):
+                return {"ContentLength": len(self.content)}
+
+            def get_object(self, **kwargs):
+                content = self.content
+                if "Range" in kwargs:
+                    bounds = kwargs["Range"].removeprefix("bytes=").split("-")
+                    content = content[int(bounds[0]):int(bounds[1]) + 1]
+                return {"Body": FakeBody(content), "ContentLength": len(content)}
+
+        anonymous_client = self.app.test_client()
+        self.assertEqual(anonymous_client.get(f"/materials/{approved_id}/file").status_code, 302)
+
+        with patch("app.routes.materials.get_b2_client", return_value=FakeB2()):
+            details = self.client.get(f"/materials/{approved_id}")
+            self.assertEqual(details.status_code, 200)
+            self.assertIn(b"About this material", details.data)
+            self.assertIn(b"laws of motion", details.data)
+            self.assertIn(b"Uploaded", details.data)
+            self.assertIn(b"Shared by", details.data)
+            self.assertIn(b"User ID:", details.data)
+            self.assertNotIn(b"File format", details.data)
+
+            reader = self.client.get(f"/materials/{approved_id}/read")
+            self.assertEqual(reader.status_code, 200)
+            self.assertIn(b'id="pageInput"', reader.data)
+            self.assertIn(b'id="goToPage"', reader.data)
+
+            full_response = self.client.get(f"/materials/{approved_id}/file")
+            range_response = self.client.get(
+                f"/materials/{approved_id}/file",
+                headers={"Range": "bytes=0-5"},
+            )
+            self.assertEqual(full_response.status_code, 200)
+            self.assertEqual(full_response.mimetype, "application/pdf")
+            self.assertEqual(full_response.data, FakeB2.content)
+            self.assertEqual(range_response.status_code, 206)
+            self.assertEqual(range_response.data, b"%PDF-1")
+            self.assertEqual(range_response.headers["Content-Range"], f"bytes 0-5/{len(FakeB2.content)}")
+
+        self.assertEqual(self.client.get(f"/materials/{pending_id}/file").status_code, 404)
+        library_response = self.client.get("/materials/")
+        self.assertEqual(library_response.status_code, 200)
+        self.assertNotIn(b"picture_as_pdf", library_response.data)
 
 
 if __name__ == "__main__":

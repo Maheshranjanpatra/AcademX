@@ -25,6 +25,16 @@
         </div>
     </div>
     <div class="metric-card">
+        <div class="metric-icon" style="background: rgba(0, 88, 190, 0.1); color: var(--accent-primary);">
+            <span class="material-symbols-outlined">auto_stories</span>
+        </div>
+        <div class="metric-info">
+            <h3>{{ metrics.materials }}</h3>
+            <p>Pending Materials</p>
+            <span class="trend neutral">Requires Review</span>
+        </div>
+    </div>
+    <div class="metric-card">
         <div class="metric-icon" style="background: rgba(184, 134, 11, 0.1); color: var(--accent-gold);">
             <span class="material-symbols-outlined">description</span>
         </div>
@@ -91,9 +101,9 @@
             <span class="material-symbols-outlined">add_box</span>
             <span>Create New Quiz</span>
         </a>
-        <a href="{{ url_for('admin.videos') }}" class="action-card">
+        <a href="{{ url_for('admin.create_playlist') }}" class="action-card">
             <span class="material-symbols-outlined">upload_file</span>
-            <span>Upload Video</span>
+            <span>Create Video Playlist</span>
         </a>
         <a href="{{ url_for('admin.papers') }}" class="action-card highlight">
             <span class="material-symbols-outlined">rate_review</span>
@@ -103,9 +113,13 @@
             <span class="material-symbols-outlined">playlist_play</span>
             <span>Review Pending Playlists</span>
         </a>
-        <a href="{{ url_for('admin.materials') }}" class="action-card">
+        <a href="{{ url_for('admin.add_material') }}" class="action-card">
             <span class="material-symbols-outlined">library_add</span>
             <span>Add Study Material</span>
+        </a>
+        <a href="{{ url_for('admin.materials', status='pending') }}" class="action-card highlight">
+            <span class="material-symbols-outlined">rate_review</span>
+            <span>Review Pending Materials</span>
         </a>
     </div>
 </div>
@@ -114,7 +128,7 @@
 {% block scripts %}
 <script>
 const ctx = document.getElementById('userChart');
-new Chart(ctx, {
+window.adminUserChart = new Chart(ctx, {
     type: 'line',
     data: {
         labels: {{ day_labels|tojson }},
@@ -129,7 +143,11 @@ new Chart(ctx, {
     },
     options: {
         responsive: true,
-        scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+        plugins: { legend: { display: false } },
+        scales: {
+            x: { grid: { color: document.documentElement.classList.contains('dark') ? '#2a2d3a' : '#e1e2ec' }, ticks: { color: document.documentElement.classList.contains('dark') ? '#a5a9b8' : '#424754' } },
+            y: { beginAtZero: true, ticks: { stepSize: 1, color: document.documentElement.classList.contains('dark') ? '#a5a9b8' : '#424754' }, grid: { color: document.documentElement.classList.contains('dark') ? '#2a2d3a' : '#e1e2ec' } }
+        }
     }
 });
 </script>

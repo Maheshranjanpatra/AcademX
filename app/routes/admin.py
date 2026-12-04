@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template, redirect, url_for, flash, abort, request
+from flask import Blueprint, render_template, redirect, url_for, flash, abort, request, current_app
 from flask_login import current_user
 from sqlalchemy import func
 from datetime import datetime, timedelta
@@ -12,7 +12,7 @@ from app.models.material import Material
 from app.models.streak import Streak
 from app.utils.decorators import admin_required, check_session_timeout
 from app.utils.youtube import get_playlist_videos, get_playlist_details, extract_playlist_id
-from app.utils.helpers import save_file
+from app.utils.helpers import save_file, detect_material_type, convert_docx_to_pdf
 from app.forms.admin import QuizAdminForm, QuestionAdminForm, PlaylistAdminForm, VideoAdminForm
 from app.forms.materials import MaterialUploadForm
 
@@ -40,6 +40,7 @@ def dashboard():
     total_questions = Question.query.count()
     pending_papers = Paper.query.filter_by(status="pending").count()
     pending_playlists = Playlist.query.filter_by(status="pending").count()
+    pending_materials = Material.query.filter_by(status="pending").count()
     total_quizzes = Quiz.query.count()
 
     one_week_ago = datetime.utcnow() - timedelta(days=7)
@@ -99,6 +100,7 @@ def dashboard():
         'questions_trend':   f'+{questions_last_week}' if questions_last_week > 0 else f'{questions_last_week}',
         'papers':            pending_papers,
         'playlists':         pending_playlists,
+        'materials':         pending_materials,
         'quizzes':           total_quizzes,
         'quizzes_trend':     f'+{quizzes_last_week}' if quizzes_last_week > 0 else f'{quizzes_last_week}',
     }
@@ -880,11 +882,14 @@ def add_material():
     if form.validate_on_submit():
         if form.file.data:
             relative_path = save_file(form.file.data, "materials")
+            material_type = detect_material_type(form.file.data) or "pdf"
+            preview_path = convert_docx_to_pdf(form.file.data, "materials") if material_type == "docx" else None
             material = Material(
                 uploaded_by=current_user.id,
                 title=form.title.data,
                 description=form.description.data,
-                material_type="pdf",
+                material_type=material_type,
+                preview_path=preview_path,
                 category=form.category.data,
                 file_path=relative_path,
                 subject=form.subject.data,
@@ -946,4 +951,16 @@ def reject_material(material_id):
 @admin_required
 @check_session_timeout
 def settings():
-    return render_template('admin/settings.html')
+    from app.routes.auth import ADMIN_LOGIN_MAX_ATTEMPTS, ADMIN_LOGIN_WINDOW
+    from app.utils.decorators import SESSION_TIMEOUT
+
+    return render_template(
+        'admin/settings.html',
+        admin_login_attempt_limit=ADMIN_LOGIN_MAX_ATTEMPTS,
+        admin_login_window_minutes=int(ADMIN_LOGIN_WINDOW.total_seconds() // 60),
+        admin_session_timeout_minutes=SESSION_TIMEOUT,
+        admin_credentials_configured=bool(
+            current_app.config.get("ADMIN_USERNAME")
+            and current_app.config.get("ADMIN_PASSWORD")
+        ),
+    )

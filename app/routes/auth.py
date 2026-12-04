@@ -22,7 +22,7 @@ from app.utils.telegram import notify_signin
 auth_bp = Blueprint("auth", __name__)
 
 ADMIN_LOGIN_WINDOW = timedelta(minutes=15)
-ADMIN_LOGIN_MAX_ATTEMPTS = 5
+ADMIN_LOGIN_MAX_ATTEMPTS = 3
 
 
 def _guest_id_preview():
@@ -79,8 +79,11 @@ def admin_login():
 
         if recent_attempts >= ADMIN_LOGIN_MAX_ATTEMPTS:
             db.session.commit()
+            wait_seconds = int(ADMIN_LOGIN_WINDOW.total_seconds())
             flash("Too many failed attempts. Please wait 15 minutes before trying again.", "error")
-            return render_template("admin/login.html", form=form), 429
+            return render_template("admin/login.html", form=form), 429, {
+                "Retry-After": str(wait_seconds)
+            }
 
         username_matches = hmac.compare_digest(form.username.data, admin_username)
         password_matches = hmac.compare_digest(form.password.data, admin_password)

@@ -106,8 +106,7 @@
           Uploaded: {{ material.uploaded_at.strftime('%b %d, %Y') }}
         </p>
         {% if material.status == 'approved' %}
-          {% set link_target = material.file_url if material.file_url else material.file_path %}
-          <a href="{{ link_target }}" target="_blank" class="text-primary hover:underline font-label-md text-label-md">View Material →</a>
+          <a href="{{ url_for('materials.material_details', material_id=material.id) }}" class="text-primary hover:underline font-label-md text-label-md">View Material →</a>
         {% elif material.status == 'rejected' %}
           <p class="text-error text-sm">Rejected. Please contact admin for details.</p>
         {% else %}

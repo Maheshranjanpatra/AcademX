@@ -13,6 +13,7 @@ class Material(db.Model):
     material_type = db.Column(db.String(10), nullable=False)
     category = db.Column(db.String(50))
     file_path = db.Column(db.String(255))
+    preview_path = db.Column(db.String(255))
     file_url = db.Column(db.String(255))
     subject = db.Column(db.String(80))
 
