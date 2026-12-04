@@ -61,6 +61,13 @@
                     <span class="badge badge-pending">{{ sidebar_pending_materials }}</span>
                     {% endif %}
                 </a>
+                <a href="{{ url_for('admin.reports') }}" class="nav-item {% if request.endpoint in ['admin.reports', 'admin.resolve_report'] %}active{% endif %}">
+                    <span class="material-symbols-outlined">flag</span>
+                    <span class="nav-label">Reports</span>
+                    {% if sidebar_open_reports %}
+                    <span class="badge badge-pending">{{ sidebar_open_reports }}</span>
+                    {% endif %}
+                </a>
             </nav>
             <div class="sidebar-footer">
                 <a href="{{ url_for('admin.settings') }}" class="nav-item {% if request.endpoint == 'admin.settings' %}active{% endif %}">

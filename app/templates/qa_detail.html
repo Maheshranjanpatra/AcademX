@@ -42,16 +42,34 @@
     </div>
     {% endif %}
 
-    <div class="flex items-center gap-md pt-sm border-t border-surface-variant">
+    <div class="flex flex-wrap items-center gap-md pt-sm border-t border-surface-variant">
       <form method="post" action="{{ url_for('qa.upvote_question', question_id=question.id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-        <button type="submit" class="flex items-center gap-1 text-on-surface-variant hover:text-primary transition-colors font-label-md text-label-md">
+        <button type="submit" {% if question_voted %}disabled{% endif %} class="flex items-center gap-1 text-on-surface-variant hover:text-primary transition-colors font-label-md text-label-md disabled:opacity-50" title="{{ 'You already upvoted' if question_voted else 'Upvote question' }}">
           <span class="material-symbols-outlined text-[18px]">arrow_upward</span> {{ question.upvotes }}
         </button>
       </form>
       <span class="flex items-center gap-1 text-on-surface-variant font-label-md text-label-md">
         <span class="material-symbols-outlined text-[18px]">chat_bubble_outline</span> {{ answers|length }} Answers
       </span>
+      {% if current_user.is_authenticated and current_user.id == question.user_id %}
+      <a href="{{ url_for('qa.edit_question', question_id=question.id) }}" class="text-primary text-sm hover:underline">Edit</a>
+      <form method="post" action="{{ url_for('qa.delete_question', question_id=question.id) }}" onsubmit="return confirm('Delete this question and its answers?');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <button type="submit" class="text-error text-sm hover:underline">Delete</button>
+      </form>
+      {% endif %}
+      {% if current_user.is_authenticated and current_user.id != question.user_id %}
+      <form method="post" action="{{ url_for('qa.report_content', target_type='question', target_id=question.id) }}" class="flex items-center gap-xs ml-auto">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <select name="reason" aria-label="Report reason" class="text-xs border border-outline-variant rounded px-2 py-1 bg-surface">
+          <option value="Inappropriate content">Inappropriate</option>
+          <option value="Incorrect content">Incorrect</option>
+          <option value="Spam">Spam</option>
+        </select>
+        <button type="submit" class="text-xs text-on-surface-variant hover:text-error">Report</button>
+      </form>
+      {% endif %}
     </div>
   </article>
 
@@ -80,12 +98,39 @@
 
       <p class="font-body-md text-body-md text-on-surface-variant whitespace-pre-line">{{ a.body }}</p>
 
-      {% if current_user.is_authenticated and current_user.is_admin and not a.is_best_answer %}
+      <div class="flex flex-wrap items-center gap-md pt-sm border-t border-surface-variant">
+      {% if current_user.is_authenticated %}
+      <form method="post" action="{{ url_for('qa.upvote_answer', answer_id=a.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <button type="submit" {% if a.id in voted_answer_ids %}disabled{% endif %} class="flex items-center gap-1 text-on-surface-variant hover:text-primary disabled:opacity-50" title="{{ 'You already upvoted' if a.id in voted_answer_ids else 'Upvote answer' }}">
+          <span class="material-symbols-outlined text-[18px]">arrow_upward</span>{{ a.upvotes }}
+        </button>
+      </form>
+      {% endif %}
+      {% if current_user.is_authenticated and (current_user.id == question.user_id or current_user.is_admin) and not a.is_best_answer %}
       <form method="post" action="{{ url_for('qa.mark_best_answer', answer_id=a.id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
         <button type="submit" class="font-label-md text-label-md text-primary hover:underline">Mark as best answer</button>
       </form>
       {% endif %}
+      {% if current_user.is_authenticated and current_user.id == a.user_id %}
+      <a href="{{ url_for('qa.edit_answer', answer_id=a.id) }}" class="text-sm text-primary hover:underline">Edit</a>
+      <form method="post" action="{{ url_for('qa.delete_answer', answer_id=a.id) }}" onsubmit="return confirm('Delete this answer?');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <button type="submit" class="text-sm text-error hover:underline">Delete</button>
+      </form>
+      {% elif current_user.is_authenticated %}
+      <form method="post" action="{{ url_for('qa.report_content', target_type='answer', target_id=a.id) }}" class="ml-auto">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <select name="reason" aria-label="Report reason" class="text-xs border border-outline-variant rounded px-2 py-1 bg-surface">
+          <option value="Inappropriate content">Inappropriate</option>
+          <option value="Incorrect content">Incorrect</option>
+          <option value="Spam">Spam</option>
+        </select>
+        <button type="submit" class="text-xs text-on-surface-variant hover:text-error">Report</button>
+      </form>
+      {% endif %}
+      </div>
     </article>
     {% else %}
     <p class="text-on-surface-variant">No answers yet — be the first to help.</p>
@@ -124,7 +169,7 @@
 <script src="{{ url_for('static', filename='js/math_composer.js') }}" defer></script>
 <script>
 (function () {
-  const forms = document.querySelectorAll('form[action*="/answer"]');
+  const forms = document.querySelectorAll('form[action$="/answer"]');
   forms.forEach(function (form) {
     form.addEventListener('submit', function () {
       const submitBtn = form.querySelector('button[type="submit"]');
@@ -135,9 +180,6 @@
       submitBtn.dataset.locked = 'true';
       submitBtn.disabled = true;
       submitBtn.textContent = 'Posting...';
-      setTimeout(function () {
-        submitBtn.disabled = false;
-      }, 1200);
     });
   });
 })();

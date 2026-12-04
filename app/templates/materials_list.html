@@ -37,6 +37,12 @@
         <option value="{{ category_option }}" {% if request.args.get('category') == category_option %}selected{% endif %}>{{ category_option }}</option>
         {% endfor %}
       </select>
+      <select name="sort" onchange="this.form.submit()" class="bg-surface border border-outline-variant rounded-lg px-md py-sm font-body-md text-body-md text-on-surface w-full md:w-auto">
+        <option value="newest" {% if sort == 'newest' %}selected{% endif %}>Newest first</option>
+        <option value="oldest" {% if sort == 'oldest' %}selected{% endif %}>Oldest first</option>
+        <option value="alphabetical" {% if sort == 'alphabetical' %}selected{% endif %}>Alphabetical</option>
+      </select>
+      <input type="hidden" name="page" value="1">
 
       {% if request.args.get('q') or request.args.get('category') or request.args.get('subject') %}
       <a href="{{ url_for('materials.list_materials') }}" class="text-error font-label-md text-xs hover:underline flex-shrink-0">
@@ -50,6 +56,16 @@
     {% for material in materials %}
     <article class="bg-surface-container-lowest border border-outline-variant rounded-xl p-md card-shadow card-hover-shadow transition-all duration-300 flex flex-col justify-between gap-md">
       <div class="space-y-sm">
+        <div class="h-32 rounded-lg bg-surface-container-low border border-outline-variant overflow-hidden flex items-center justify-center">
+          {% if current_user.is_authenticated and material.file_format in ['jpg', 'png'] and not material.file_url %}
+          <img src="{{ url_for('materials.material_file', material_id=material.id) }}" alt="Preview of {{ material.title }}" loading="lazy" class="w-full h-full object-contain">
+          {% else %}
+          <div class="flex flex-col items-center gap-1 text-primary">
+            <svg aria-hidden="true" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+            <span class="font-label-md text-xs text-on-surface-variant">{{ material.file_format|upper }}</span>
+          </div>
+          {% endif %}
+        </div>
         <div class="flex items-center justify-between gap-sm">
           <span class="bg-primary-fixed text-on-primary-fixed font-label-md text-xs px-2.5 py-1 rounded-full font-semibold">
             {{ material.subject or "General" }}
@@ -93,6 +109,19 @@
     </div>
     {% endfor %}
   </div>
+
+  {% if materials_page.pages > 1 %}
+  <nav class="flex items-center justify-center gap-sm" aria-label="Study material pages">
+    {% set filters = request.args.to_dict() %}
+    {% if materials_page.has_prev %}
+    <a class="rounded-lg border border-outline-variant px-md py-sm text-primary" href="{{ url_for('materials.list_materials', page=materials_page.prev_num, q=request.args.get('q',''), subject=request.args.get('subject',''), category=request.args.get('category',''), sort=sort) }}">Previous</a>
+    {% endif %}
+    <span class="text-sm text-on-surface-variant">Page {{ materials_page.page }} of {{ materials_page.pages }}</span>
+    {% if materials_page.has_next %}
+    <a class="rounded-lg border border-outline-variant px-md py-sm text-primary" href="{{ url_for('materials.list_materials', page=materials_page.next_num, q=request.args.get('q',''), subject=request.args.get('subject',''), category=request.args.get('category',''), sort=sort) }}">Next</a>
+    {% endif %}
+  </nav>
+  {% endif %}
 
 </main>
 {% endblock %}

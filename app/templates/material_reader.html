@@ -11,6 +11,12 @@
   .pdf-pages { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 18px 12px 36px; }
   .pdf-page { flex: none; background: #fff; box-shadow: 0 3px 14px rgba(25,35,55,.16); }
   .pdf-page canvas { display: block; }
+  .pdf-page-loading, .pdf-load-state { display: flex; align-items: center; justify-content: center; gap: 8px; color: #596273; }
+  .pdf-page-loading[hidden], .pdf-load-state[hidden] { display: none; }
+  .pdf-page-loading { font: 14px Inter, sans-serif; }
+  .pdf-load-state { min-height: 120px; padding: 24px; text-align: center; }
+  .pdf-spinner { width: 22px; height: 22px; border: 3px solid #dce2eb; border-top-color: #3156a6; border-radius: 50%; animation: pdf-spin .8s linear infinite; }
+  @keyframes pdf-spin { to { transform: rotate(360deg); } }
   #imagePreview { transform-origin: top center; }
   .reader-control { display: inline-flex; align-items: center; justify-content: center; min-width: 38px; min-height: 38px; color: #343a46; border: 1px solid transparent; }
   .reader-control:hover { background: #eef2f8; border-color: #d7dce5; }
@@ -40,7 +46,7 @@
     </a>
     <p class="font-body-md text-sm font-semibold text-on-surface truncate max-w-[36%]" title="{{ material.title }}">{{ material.title }}</p>
     <div class="flex items-center gap-1">
-      {% if material.material_type == 'pdf' or material.preview_path %}
+      {% if material.file_format == 'pdf' or material.preview_path %}
       <button id="prevPage" type="button" class="reader-control rounded-lg" aria-label="Previous page" title="Previous page" disabled>
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
       </button>
@@ -68,15 +74,23 @@
   </div>
 
   <div id="readerPanel" class="material-reader reader-canvas-wrap border border-t-0 border-outline-variant rounded-b-xl">
-    {% if material.material_type in ['jpg', 'png'] %}
+    {% if material.file_format in ['jpg', 'png'] %}
       <img id="imagePreview" src="{{ url_for('materials.material_file', material_id=material.id) }}" alt="{{ material.title }}">
-    {% elif material.material_type == 'pdf' or material.preview_path %}
+    {% elif material.file_format == 'pdf' or material.preview_path %}
+      <div id="pdfLoading" class="pdf-load-state" role="status" aria-live="polite">
+        <span class="pdf-spinner" aria-hidden="true"></span><span>Loading document…</span>
+      </div>
+      <div id="pdfError" class="pdf-load-state" role="alert" hidden>
+        <span id="pdfErrorMessage">Unable to load this document.</span>
+        <button id="retryPdf" type="button" class="px-3 py-2 rounded-lg bg-primary text-on-primary font-semibold">Retry</button>
+      </div>
       <div id="pdfPages" class="pdf-pages" aria-label="PDF pages"></div>
     {% else %}
       <div class="h-full flex items-center justify-center p-lg text-center">
         <div>
           <svg aria-hidden="true" class="mx-auto text-on-surface-variant" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>
           <p class="mt-sm text-on-surface-variant font-body-md">A PDF preview could not be generated for this DOCX file.</p>
+          <a class="inline-flex mt-md px-md py-sm bg-primary text-on-primary rounded-lg font-label-md" href="{{ url_for('materials.download_original_material', material_id=material.id) }}">Download original DOCX</a>
         </div>
       </div>
     {% endif %}
@@ -86,9 +100,31 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
-(function () {
+  window.pdfjsCdnBase = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+  window.pdfjsReady = new Promise((resolve, reject) => {
+    if (!document.getElementById('pdfPages')) return resolve();
+    const addScript = (url, hasFallback) => {
+      const script = document.createElement('script');
+      script.src = `${url}pdf.min.js`;
+      script.integrity = 'sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e';
+      script.crossOrigin = 'anonymous';
+      script.onload = () => { window.pdfjsCdnBase = url; resolve(); };
+      script.onerror = () => {
+        if (hasFallback) addScript('https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/', false);
+        else reject(new Error('Both verified PDF.js sources failed to load.'));
+      };
+      document.head.appendChild(script);
+    };
+    addScript(window.pdfjsCdnBase, true);
+  });
+</script>
+<script>
+(async function () {
+  const pdfLoading = document.getElementById('pdfLoading');
+  const pdfError = document.getElementById('pdfError');
+  const pdfErrorMessage = document.getElementById('pdfErrorMessage');
+  const retryPdf = document.getElementById('retryPdf');
   const fileUrl = {{ url_for('materials.material_file', material_id=material.id)|tojson }};
   const panel = document.getElementById('readerPanel');
   const readerShell = document.getElementById('readerShell');
@@ -155,15 +191,58 @@
   });
 
   if (!pagesContainer) return;
+  try {
+    await window.pdfjsReady;
+  } catch {
+    pdfLoading.hidden = true;
+    pdfError.hidden = false;
+    pdfErrorMessage.textContent = 'The verified PDF viewer could not load. Check your connection and retry.';
+    retryPdf.addEventListener('click', () => window.location.reload());
+    return;
+  }
   if (!window.pdfjsLib) {
     pageInput.disabled = true;
     goToPageButton.disabled = true;
     pageTotal.textContent = '—';
-    panel.innerHTML = '<p class="p-lg text-center text-on-surface-variant">The document viewer could not start. Please refresh the page or try again later.</p>';
+    pdfLoading.hidden = true;
+    pdfError.hidden = false;
+    pdfErrorMessage.textContent = 'The verified PDF viewer could not start. Please retry.';
+    retryPdf.addEventListener('click', () => window.location.reload());
     return;
   }
 
-  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  async function getVerifiedWorkerUrl() {
+    const expectedHash = 'SnzOobpRMLXZ52iJvZm/C0fYw0OQemTXzTjIsdsfMcrCtCEe9qgzxTd3RSklO5x2';
+    const sources = [
+      window.pdfjsCdnBase,
+      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/',
+      'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/',
+    ];
+    let lastError = new Error('No verified PDF.js worker source is available.');
+    for (const source of [...new Set(sources)]) {
+      try {
+        const response = await fetch(`${source}pdf.worker.min.js`, { mode: 'cors', credentials: 'omit' });
+        if (!response.ok) throw new Error('PDF.js worker download failed.');
+        const workerBytes = await response.arrayBuffer();
+        const digest = await crypto.subtle.digest('SHA-384', workerBytes);
+        const actualHash = btoa(String.fromCharCode(...new Uint8Array(digest)));
+        if (actualHash !== expectedHash) throw new Error('PDF.js worker integrity check failed.');
+        return URL.createObjectURL(new Blob([workerBytes], { type: 'text/javascript' }));
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw lastError;
+  }
+  try {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = await getVerifiedWorkerUrl();
+  } catch {
+    pdfLoading.hidden = true;
+    pdfError.hidden = false;
+    pdfErrorMessage.textContent = 'The verified PDF rendering worker could not load. Please retry.';
+    retryPdf.addEventListener('click', () => window.location.reload());
+    return;
+  }
   const pagesBeingRendered = new Set();
 
   async function renderPage(pageNumberToRender) {
@@ -171,6 +250,8 @@
     const item = pageItems[pageNumberToRender - 1];
     const generation = renderGeneration;
     pagesBeingRendered.add(pageNumberToRender);
+    item.loader.hidden = false;
+    item.pageError.hidden = true;
     try {
       const page = await pdfDoc.getPage(pageNumberToRender);
       if (generation !== renderGeneration) return;
@@ -184,7 +265,10 @@
       const task = page.render({ canvasContext: item.canvas.getContext('2d'), viewport });
       renderTasks.set(pageNumberToRender, task);
       await task.promise;
-      if (generation === renderGeneration) renderedPages.add(pageNumberToRender);
+      if (generation === renderGeneration) {
+        renderedPages.add(pageNumberToRender);
+        item.loader.hidden = true;
+      }
     } finally {
       if (generation === renderGeneration) {
         pagesBeingRendered.delete(pageNumberToRender);
@@ -216,6 +300,8 @@
       if (!renderedPages.has(item.number)) {
         item.wrapper.style.width = `${width}px`;
         item.wrapper.style.height = `${height}px`;
+        item.loader.style.width = `${width}px`;
+        item.loader.style.height = `${height}px`;
       }
     });
   }
@@ -226,7 +312,9 @@
       if (Math.abs(item.number - pageNumber) <= 2) {
         renderPage(item.number).catch(error => {
           if (error?.name !== 'RenderingCancelledException') {
-            panel.setAttribute('aria-label', 'Unable to render a page in this document');
+            const item = pageItems[item.number - 1];
+            item.loader.hidden = true;
+            item.pageError.hidden = false;
           }
         });
       } else if (renderedPages.has(item.number) || renderTasks.has(item.number)) {
@@ -311,6 +399,9 @@
       for (let number = 1; number <= pdfDoc.numPages; number++) {
         const wrapper = document.createElement('div');
         const canvas = document.createElement('canvas');
+        const loader = document.createElement('div');
+        const pageError = document.createElement('div');
+        const retryPage = document.createElement('button');
         const width = baseViewport.width * scale;
         const height = baseViewport.height * scale;
         canvas.width = 0;
@@ -320,19 +411,48 @@
         wrapper.setAttribute('aria-label', `Page ${number}`);
         wrapper.style.width = `${width}px`;
         wrapper.style.height = `${height}px`;
+        wrapper.style.position = 'relative';
+        loader.className = 'pdf-page-loading';
+        loader.innerHTML = '<span class="pdf-spinner" aria-hidden="true"></span><span>Loading page…</span>';
+        loader.style.position = 'absolute';
+        loader.style.inset = '0';
+        loader.style.background = '#fff';
+        loader.style.width = `${width}px`;
+        loader.style.height = `${height}px`;
+        loader.hidden = true;
+        pageError.className = 'pdf-page-loading';
+        pageError.style.position = 'absolute';
+        pageError.style.inset = '0';
+        pageError.style.background = '#fff';
+        pageError.hidden = true;
+        pageError.append('Unable to render this page. ');
+        retryPage.type = 'button';
+        retryPage.className = 'text-primary underline';
+        retryPage.textContent = 'Retry';
+        retryPage.addEventListener('click', () => {
+          renderedPages.delete(number);
+          pageError.hidden = true;
+          renderPage(number).catch(() => { pageError.hidden = false; });
+        });
+        pageError.appendChild(retryPage);
         wrapper.appendChild(canvas);
+        wrapper.appendChild(loader);
+        wrapper.appendChild(pageError);
         pagesContainer.appendChild(wrapper);
-        pageItems.push({ number, wrapper, canvas, baseWidth: baseViewport.width, baseHeight: baseViewport.height });
+        pageItems.push({ number, wrapper, canvas, loader, pageError, baseWidth: baseViewport.width, baseHeight: baseViewport.height });
       }
+      pdfLoading.hidden = true;
       updateCurrentPage();
     })
     .catch(() => {
       pageInput.disabled = true;
       goToPageButton.disabled = true;
       pageTotal.textContent = '—';
-      panel.setAttribute('aria-label', 'Unable to load this document');
-      panel.innerHTML = '<p class="p-lg text-center text-on-surface-variant">Unable to load this document. Please return to the details page and try again.</p>';
+      pdfLoading.hidden = true;
+      pdfError.hidden = false;
+      pdfErrorMessage.textContent = 'Unable to load this document. Check your connection and try again.';
     });
+  retryPdf.addEventListener('click', () => window.location.reload());
 })();
 </script>
 {% endblock %}

@@ -56,15 +56,16 @@
 {% block content %}
 <main class="max-w-[720px] mx-auto w-full px-margin-mobile md:px-margin-desktop py-lg">
 
-  <h1 class="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface mb-md">Ask a Question</h1>
+  <h1 class="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface mb-md">{{ 'Edit Question' if is_edit else 'Ask a Question' }}</h1>
 
-  <form method="post" class="bg-surface-container-lowest border border-outline-variant rounded-xl card-shadow p-md space-y-md">
+  <form id="questionForm" method="post" class="bg-surface-container-lowest border border-outline-variant rounded-xl card-shadow p-md space-y-md">
     {{ form.hidden_tag() }}
 
     <!-- Title -->
     <div>
       {{ form.title.label(class="font-label-md text-label-md text-on-surface-variant block mb-xs") }}
-      {{ form.title(class="w-full rounded-lg border border-outline-variant px-md py-sm font-body-md text-body-md", placeholder="What's your question about?") }}
+      {{ form.title(class="w-full rounded-lg border border-outline-variant px-md py-sm font-body-md text-body-md", placeholder="What's your question about?", maxlength="200", id="question-title") }}
+      <p class="text-xs text-on-surface-variant text-right"><span id="title-count">0</span>/200</p>
       {% for err in form.title.errors %}<p class="text-error text-xs mt-1">{{ err }}</p>{% endfor %}
     </div>
 
@@ -78,15 +79,16 @@
     <!-- Body (with math composer) -->
     <div>
       {{ form.body.label(class="font-label-md text-label-md text-on-surface-variant block mb-xs") }}
-      {{ form.body(rows=6, class="w-full rounded-lg border border-outline-variant px-md py-sm font-body-md text-body-md mc-enabled", placeholder="Describe your question in detail... Type $x^2$ for math.") }}
+      {{ form.body(rows=6, class="w-full rounded-lg border border-outline-variant px-md py-sm font-body-md text-body-md mc-enabled", placeholder="Describe your question in detail... Type $x^2$ for math.", maxlength="10000", id="question-body") }}
+      <p class="text-xs text-on-surface-variant text-right"><span id="body-count">0</span>/10000</p>
       {% for err in form.body.errors %}<p class="text-error text-xs mt-1">{{ err }}</p>{% endfor %}
     </div>
 
     <!-- Tags with clickable suggestions -->
     <div>
       {{ form.tags.label(class="font-label-md text-label-md text-on-surface-variant block mb-xs") }}
-      {{ form.tags(class="w-full rounded-lg border border-outline-variant px-md py-sm font-body-md text-body-md", placeholder="e.g. calculus, limits, integration", id="tag-input") }}
-      <p class="font-label-md text-xs text-on-surface-variant mt-1">Click a tag below to add it</p>
+      {{ form.tags(class="w-full rounded-lg border border-outline-variant px-md py-sm font-body-md text-body-md", placeholder="e.g. calculus, limits, integration", id="tag-input", maxlength="200") }}
+      <p class="font-label-md text-xs text-on-surface-variant mt-1">Choose up to 5 tags. Click a suggestion to add it.</p>
 
       <div class="tag-chips">
         {% for tag in popular_tags %}
@@ -104,9 +106,9 @@
       {{ form.is_anonymous.label(class="font-label-md text-label-md text-on-surface-variant") }}
     </div>
 
-    <button type="submit"
+    <button id="questionSubmit" type="submit"
             class="bg-primary text-on-primary font-label-md text-label-md px-md py-sm rounded-lg hover:shadow-lg transition-all flex items-center gap-sm w-fit">
-      Post Question <span class="material-symbols-outlined">send</span>
+      {{ 'Save Changes' if is_edit else 'Post Question' }} <span class="material-symbols-outlined">send</span>
     </button>
   </form>
 </main>
@@ -121,6 +123,11 @@
       tags.splice(index, 1);
       const chip = document.querySelector(`.tag-chip[data-tag="${tag}"]`);
       if (chip) chip.classList.remove('active');
+    } else if (tags.length >= 5) {
+      input.setCustomValidity('You can add up to 5 tags.');
+      input.reportValidity();
+      input.setCustomValidity('');
+      return;
     } else {
       tags.push(tag);
       const chip = document.querySelector(`.tag-chip[data-tag="${tag}"]`);
@@ -138,6 +145,22 @@
       const tag = chip.dataset.tag;
       if (existingTags.includes(tag)) chip.classList.add('active');
     });
+    const title = document.getElementById('question-title');
+    const body = document.getElementById('question-body');
+    const titleCount = document.getElementById('title-count');
+    const bodyCount = document.getElementById('body-count');
+    const updateCounter = (input, output) => { output.textContent = String(input.value.length); };
+    updateCounter(title, titleCount);
+    updateCounter(body, bodyCount);
+    title.addEventListener('input', () => updateCounter(title, titleCount));
+    body.addEventListener('input', () => updateCounter(body, bodyCount));
+  });
+
+  document.getElementById('questionForm').addEventListener('submit', function () {
+    const button = document.getElementById('questionSubmit');
+    if (button.disabled) return;
+    button.disabled = true;
+    button.textContent = {{ ('Saving...' if is_edit else 'Posting...')|tojson }};
   });
 </script>
 {% endblock %}

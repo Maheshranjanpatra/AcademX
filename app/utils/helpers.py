@@ -1,8 +1,9 @@
 import boto3
-import time
 import os
 import subprocess
 import tempfile
+import uuid
+import zipfile
 from pathlib import Path
 from shutil import which as shutil_which
 from botocore.config import Config as BotoConfig
@@ -13,19 +14,31 @@ from app.utils.validators import YOUTUBE_ID_RE
 def detect_material_type(file_storage):
     filename = (file_storage.filename or "").lower()
     extension = os.path.splitext(filename)[1].lstrip(".")
-    if extension == "jpeg":
-        extension = "jpg"
-    if extension in {"pdf", "jpg", "png", "docx"}:
-        return extension
-
-    content_type = (file_storage.mimetype or "").lower()
-    mapping = {
-        "application/pdf": "pdf",
-        "image/jpeg": "jpg",
-        "image/png": "png",
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
-    }
-    return mapping.get(content_type)
+    file_storage.stream.seek(0)
+    signature = file_storage.stream.read(8)
+    file_storage.stream.seek(0)
+    if signature.startswith(b"%PDF-"):
+        return "pdf"
+    if signature.startswith(b"\xff\xd8\xff"):
+        return "jpg"
+    if signature == b"\x89PNG\r\n\x1a\n":
+        return "png"
+    if signature.startswith(b"PK\x03\x04") and extension == "docx":
+        try:
+            with zipfile.ZipFile(file_storage.stream) as archive:
+                entries = archive.infolist()
+                if (
+                    len(entries) <= 500
+                    and sum(item.file_size for item in entries) <= 100 * 1024 * 1024
+                    and "[Content_Types].xml" in archive.namelist()
+                    and "word/document.xml" in archive.namelist()
+                ):
+                    return "docx"
+        except (OSError, zipfile.BadZipFile, RuntimeError):
+            return None
+        finally:
+            file_storage.stream.seek(0)
+    return None
 
 
 def get_b2_client():
@@ -41,35 +54,66 @@ def get_b2_client():
 
 def convert_docx_to_pdf(file_storage, subfolder):
     """Convert a DOCX using LibreOffice and upload the generated PDF."""
-    if detect_material_type(file_storage) != "docx" or not shutil_which("libreoffice"):
+    converter = shutil_which("libreoffice")
+    if detect_material_type(file_storage) != "docx" or not converter:
+        return None
+    limiter = shutil_which("prlimit")
+    if not limiter:
+        current_app.logger.warning("Skipping DOCX preview conversion: prlimit is unavailable")
         return None
 
     file_storage.seek(0)
     with tempfile.TemporaryDirectory(prefix="academx-docx-") as temp_dir:
         source = Path(temp_dir) / "source.docx"
-        source.write_bytes(file_storage.read())
+        max_upload_bytes = current_app.config.get("MAX_CONTENT_LENGTH", 25 * 1024 * 1024)
+        document = file_storage.stream.read(max_upload_bytes + 1)
+        if len(document) > max_upload_bytes:
+            current_app.logger.warning("Skipping DOCX preview conversion: source exceeds upload limit")
+            return None
+        source.write_bytes(document)
+        profile = Path(temp_dir) / "profile"
+        environment = os.environ.copy()
+        environment["HOME"] = temp_dir
         try:
             subprocess.run(
-                ["libreoffice", "--headless", "--convert-to", "pdf", "--outdir", temp_dir, str(source)],
+                [
+                    limiter,
+                    "--as=1073741824",
+                    "--cpu=25",
+                    "--fsize=104857600",
+                    "--",
+                    converter,
+                    "--headless",
+                    f"-env:UserInstallation={profile.as_uri()}",
+                    "--convert-to",
+                    "pdf",
+                    "--outdir",
+                    temp_dir,
+                    str(source),
+                ],
                 check=True,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
-                timeout=120,
+                timeout=30,
+                env=environment,
             )
         except (OSError, subprocess.SubprocessError):
+            current_app.logger.exception("DOCX preview conversion failed for %s", file_storage.filename)
             return None
 
         converted = Path(temp_dir) / "source.pdf"
-        if not converted.exists():
+        if not converted.exists() or converted.stat().st_size > 100 * 1024 * 1024:
+            current_app.logger.warning("DOCX conversion produced no usable preview for %s", file_storage.filename)
             return None
 
         from werkzeug.datastructures import FileStorage
-        converted_storage = FileStorage(
-            stream=converted.open("rb"),
-            filename="preview.pdf",
-            content_type="application/pdf",
-        )
-        return save_file(converted_storage, subfolder)
+        with converted.open("rb") as converted_file:
+            converted_storage = FileStorage(
+                stream=converted_file,
+                filename="preview.pdf",
+                content_type="application/pdf",
+            )
+            return save_file(converted_storage, subfolder)
 
 def save_file(file_storage, subfolder):
     """Upload file to Backblaze B2 (S3-compatible).
@@ -87,7 +131,7 @@ def save_file(file_storage, subfolder):
     safe_name = "".join(
         c if c.isalnum() or c in "._-" else "_" for c in filename
     )
-    key = f"nymora/{subfolder}/{int(time.time())}_{safe_name}"
+    key = f"nymora/{subfolder}/{uuid.uuid4().hex}_{safe_name}"
 
     file_storage.seek(0)
 

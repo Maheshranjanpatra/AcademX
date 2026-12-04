@@ -68,3 +68,55 @@ class Answer(db.Model):
 
     def __repr__(self):
         return f"<Answer {self.id} for Question {self.question_id}>"
+
+
+class QuestionVote(db.Model):
+    __tablename__ = "question_votes"
+    __table_args__ = (
+        db.UniqueConstraint("question_id", "user_id", name="uq_question_vote_user"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    question_id = db.Column(db.Integer, db.ForeignKey("questions.id", ondelete="CASCADE"), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+
+class AnswerVote(db.Model):
+    __tablename__ = "answer_votes"
+    __table_args__ = (
+        db.UniqueConstraint("answer_id", "user_id", name="uq_answer_vote_user"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    answer_id = db.Column(db.Integer, db.ForeignKey("answers.id", ondelete="CASCADE"), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+
+class ContentReport(db.Model):
+    __tablename__ = "content_reports"
+    __table_args__ = (
+        db.UniqueConstraint(
+            "user_id", "target_type", "target_id", name="uq_report_user_target"
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    target_type = db.Column(db.String(16), nullable=False)
+    target_id = db.Column(db.Integer, nullable=False)
+    reason = db.Column(db.String(500), nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    status = db.Column(db.String(16), default="new", nullable=False)
+
+
+class UserNotification(db.Model):
+    __tablename__ = "user_notifications"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    message = db.Column(db.String(240), nullable=False)
+    url = db.Column(db.String(255), nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    is_read = db.Column(db.Boolean, default=False, nullable=False)

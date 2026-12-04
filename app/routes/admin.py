@@ -4,7 +4,7 @@ from sqlalchemy import func
 from datetime import datetime, timedelta
 from app.extensions import db
 from app.models.user import User
-from app.models.question import Question, Answer
+from app.models.question import Question, Answer, ContentReport
 from app.models.paper import Paper
 from app.models.quiz import Quiz, QuizQuestion, QuizAttempt
 from app.models.video import Playlist, Video, VideoProgress
@@ -26,6 +26,7 @@ def inject_admin_globals():
         'sidebar_pending_papers':    Paper.query.filter_by(status='pending').count(),
         'sidebar_pending_playlists': Playlist.query.filter_by(status='pending').count(),
         'sidebar_pending_materials': Material.query.filter_by(status='pending').count(),
+        'sidebar_open_reports': ContentReport.query.filter_by(status='new').count(),
     }
 
 # DASHBOARD
@@ -881,15 +882,31 @@ def add_material():
 
     if form.validate_on_submit():
         if form.file.data:
-            relative_path = save_file(form.file.data, "materials")
-            material_type = detect_material_type(form.file.data) or "pdf"
-            preview_path = convert_docx_to_pdf(form.file.data, "materials") if material_type == "docx" else None
+            form.file.data.seek(0, 2)
+            file_size_bytes = form.file.data.tell()
+            form.file.data.seek(0)
+            material_type = detect_material_type(form.file.data)
+            if not material_type:
+                flash("The uploaded file content does not match an allowed format.", "error")
+                return render_template("admin/material_form.html", form=form), 422
+            try:
+                relative_path = save_file(form.file.data, "materials")
+            except Exception:
+                current_app.logger.exception("Failed to save admin-uploaded study material")
+                flash("The material could not be stored. Please try again.", "error")
+                return render_template("admin/material_form.html", form=form), 502
+            try:
+                preview_path = convert_docx_to_pdf(form.file.data, "materials") if material_type == "docx" else None
+            except Exception:
+                current_app.logger.exception("Failed to store DOCX preview; keeping original document")
+                preview_path = None
             material = Material(
                 uploaded_by=current_user.id,
                 title=form.title.data,
                 description=form.description.data,
                 material_type=material_type,
                 preview_path=preview_path,
+                file_size_bytes=file_size_bytes,
                 category=form.category.data,
                 file_path=relative_path,
                 subject=form.subject.data,
@@ -910,7 +927,10 @@ def add_material():
 
         db.session.add(material)
         db.session.commit()
-        flash(f"Material '{material.title}' added successfully.", "success")
+        if material.file_format == "docx" and not material.preview_path:
+            flash(f"Material '{material.title}' added, but DOCX preview conversion failed; the original can still be downloaded.", "warning")
+        else:
+            flash(f"Material '{material.title}' added successfully.", "success")
         return redirect(url_for("admin.materials"))
 
     return render_template("admin/material_form.html", form=form)
@@ -964,3 +984,35 @@ def settings():
             and current_app.config.get("ADMIN_PASSWORD")
         ),
     )
+
+
+@admin_bp.route("/reports")
+@admin_required
+@check_session_timeout
+def reports():
+    rows = ContentReport.query.order_by(
+        ContentReport.status.asc(), ContentReport.created_at.desc()
+    ).limit(200).all()
+    report_items = []
+    for report in rows:
+        target = None
+        if report.target_type == "question":
+            target = db.session.get(Question, report.target_id)
+        elif report.target_type == "answer":
+            target = db.session.get(Answer, report.target_id)
+        elif report.target_type == "material":
+            target = db.session.get(Material, report.target_id)
+        reporter = db.session.get(User, report.user_id)
+        report_items.append((report, target, reporter))
+    return render_template("admin/reports.html", report_items=report_items)
+
+
+@admin_bp.route("/reports/<int:report_id>/resolve", methods=["POST"])
+@admin_required
+@check_session_timeout
+def resolve_report(report_id):
+    report = ContentReport.query.get_or_404(report_id)
+    report.status = "resolved"
+    db.session.commit()
+    flash("Report marked as reviewed.", "success")
+    return redirect(url_for("admin.reports"))

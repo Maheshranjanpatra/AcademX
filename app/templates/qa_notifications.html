@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+<main class="max-w-[840px] mx-auto w-full px-margin-mobile md:px-margin-desktop py-lg space-y-md">
+  <div class="flex flex-wrap items-center justify-between gap-sm">
+    <h1 class="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface">Notifications</h1>
+    {% if notifications|selectattr('is_read', 'equalto', false)|list %}
+    <form method="post" action="{{ url_for('qa.mark_notifications_read') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="text-sm text-primary hover:underline">Mark all as read</button>
+    </form>
+    {% endif %}
+  </div>
+  {% for item in notifications %}
+  <a href="{{ item.url }}" class="block bg-surface-container-lowest border {{ 'border-primary' if not item.is_read else 'border-outline-variant' }} rounded-xl p-md card-shadow hover:border-primary">
+    <p class="font-body-md text-on-surface">{{ item.message }}</p>
+    <time class="block mt-xs text-xs text-on-surface-variant">{{ item.created_at.strftime('%b %d, %Y %I:%M %p') }}</time>
+  </a>
+  {% else %}
+  <div class="text-center rounded-xl border border-outline-variant bg-surface-container-lowest p-xl">
+    <p class="font-body-md text-on-surface-variant">You’re all caught up. New answers to your questions will appear here.</p>
+  </div>
+  {% endfor %}
+</main>
+{% endblock %}

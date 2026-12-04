@@ -1,4 +1,5 @@
 from datetime import datetime
+from pathlib import PurePosixPath
 from app.extensions import db
 
 
@@ -14,6 +15,7 @@ class Material(db.Model):
     category = db.Column(db.String(50))
     file_path = db.Column(db.String(255))
     preview_path = db.Column(db.String(255))
+    file_size_bytes = db.Column(db.BigInteger)
     file_url = db.Column(db.String(255))
     subject = db.Column(db.String(80))
 
@@ -22,3 +24,14 @@ class Material(db.Model):
     reviewed_at = db.Column(db.DateTime)
 
     uploaded_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    @property
+    def file_format(self):
+        if self.file_url:
+            return "link"
+        extension = PurePosixPath(self.file_path or "").suffix.lower().lstrip(".")
+        if extension == "jpeg":
+            extension = "jpg"
+        if extension in {"pdf", "jpg", "png", "docx"}:
+            return extension
+        return self.material_type

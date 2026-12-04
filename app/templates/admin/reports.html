@@ -1,0 +1,45 @@
+{% extends "admin/layout.html" %}
+{% block title %}Content Reports{% endblock %}
+{% block page_title %}Content Reports{% endblock %}
+{% block content %}
+<section class="admin-card">
+  <h2 style="margin-bottom: 16px;">Reported content</h2>
+  <div class="admin-table-container">
+    <table class="admin-table">
+      <thead><tr><th>Type</th><th>Content</th><th>Reason</th><th>Reported by</th><th>Received</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for report, target, reporter in report_items %}
+      <tr>
+        <td>{{ report.target_type|title }}</td>
+        <td>
+          {% if target %}
+            {% if report.target_type == 'question' %}
+              <a href="{{ url_for('qa.view_question', question_id=target.id) }}">{{ target.title }}</a>
+            {% elif report.target_type == 'answer' %}
+              <a href="{{ url_for('qa.view_question', question_id=target.question_id) }}">Answer on question #{{ target.question_id }}</a>
+            {% else %}
+              <a href="{{ url_for('materials.material_details', material_id=target.id) }}">{{ target.title }}</a>
+            {% endif %}
+          {% else %}Content was removed{% endif %}
+        </td>
+        <td>{{ report.reason }}</td>
+        <td>{{ reporter.anonymous_id or reporter.name if reporter else 'Unknown' }}</td>
+        <td>{{ report.created_at.strftime('%b %d, %Y %I:%M %p') }}</td>
+        <td>{{ report.status|title }}</td>
+        <td>
+          {% if report.status == 'new' %}
+          <form method="post" action="{{ url_for('admin.resolve_report', report_id=report.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-secondary">Mark reviewed</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="empty-state">No reports have been submitted.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

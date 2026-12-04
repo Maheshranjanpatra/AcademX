@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Edit Answer{% endblock %}
+{% block content %}
+<main class="max-w-[720px] mx-auto w-full px-margin-mobile md:px-margin-desktop py-lg">
+  <h1 class="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface mb-md">Edit Answer</h1>
+  <form method="post" class="bg-surface-container-lowest border border-outline-variant rounded-xl card-shadow p-md space-y-md">
+    {{ form.hidden_tag() }}
+    {{ form.body(rows=6, maxlength="10000", class="w-full rounded-lg border border-outline-variant px-md py-sm font-body-md text-body-md mc-enabled") }}
+    <div class="flex items-center gap-sm">
+      {{ form.is_anonymous(class="rounded border-outline-variant") }}
+      {{ form.is_anonymous.label(class="font-label-md text-label-md text-on-surface-variant") }}
+    </div>
+    <div class="flex gap-sm">
+      <button type="submit" class="bg-primary text-on-primary font-label-md px-md py-sm rounded-lg">Save Answer</button>
+      <a href="{{ url_for('qa.view_question', question_id=answer.question_id) }}" class="px-md py-sm rounded-lg bg-surface-container text-on-surface">Cancel</a>
+    </div>
+  </form>
+</main>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/math_composer.js') }}" defer></script>{% endblock %}

@@ -13,21 +13,45 @@
        class="bg-primary text-on-primary font-label-md text-label-md px-md py-sm rounded-lg hover:shadow-lg transition-all flex items-center gap-sm w-fit">
       <span class="material-symbols-outlined text-[20px]">add</span> Ask a Question
     </a>
+    {% if current_user.is_authenticated %}
+    <a href="{{ url_for('qa.notifications') }}" class="text-primary font-label-md">Notifications</a>
+    {% endif %}
   </div>
 
-  <!-- Subject filter -->
-    <form method="get" class="flex items-center gap-sm">
-      <select name="subject" onchange="this.form.submit()"
-              class="rounded-lg border border-outline-variant bg-surface-container-lowest font-label-md text-label-md text-on-surface px-md py-sm">
+  <form method="get" class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-sm bg-surface-container-lowest border border-outline-variant rounded-xl p-md">
+      <input type="search" name="q" value="{{ search }}" maxlength="200" placeholder="Search question titles and descriptions"
+             class="rounded-lg border border-outline-variant bg-surface font-body-md text-body-md text-on-surface px-md py-sm">
+      <select name="subject" class="rounded-lg border border-outline-variant bg-surface font-label-md text-label-md text-on-surface px-md py-sm">
         <option value="">All Subjects</option>
         {% for s in all_subjects %}
           <option value="{{ s }}" {{ 'selected' if request.args.get('subject') == s }}>{{ s }}</option>
         {% endfor %}
       </select>
-    </form>
+      <select name="sort" class="rounded-lg border border-outline-variant bg-surface font-label-md text-label-md text-on-surface px-md py-sm">
+        <option value="newest" {{ 'selected' if sort == 'newest' }}>Newest</option>
+        <option value="upvoted" {{ 'selected' if sort == 'upvoted' }}>Most upvoted</option>
+        <option value="unanswered" {{ 'selected' if sort == 'unanswered' }}>Unanswered</option>
+      </select>
+      {% if request.args.get('tag') %}<input type="hidden" name="tag" value="{{ request.args.get('tag') }}">{% endif %}
+      <button class="bg-primary text-on-primary rounded-lg px-md py-sm font-label-md" type="submit">Search</button>
+  </form>
+
+  <div class="flex flex-wrap gap-sm items-center">
+    <a href="{{ url_for('qa.list_questions', subject=request.args.get('subject',''), q=search, sort='newest', tag=request.args.get('tag','')) }}"
+       class="px-3 py-1.5 rounded-full text-xs font-medium {{ 'bg-primary text-on-primary' if not unanswered else 'bg-surface-container text-on-surface-variant' }}">All questions</a>
+    <a href="{{ url_for('qa.list_questions', subject=request.args.get('subject',''), q=search, sort='unanswered', tag=request.args.get('tag','')) }}"
+       class="px-3 py-1.5 rounded-full text-xs font-medium {{ 'bg-primary text-on-primary' if unanswered else 'bg-surface-container text-on-surface-variant' }}">Unanswered</a>
+    {% if popular_tags %}
+      <span class="text-xs text-on-surface-variant ml-sm">Topics:</span>
+      {% for tag_item in popular_tags %}
+      <a href="{{ url_for('qa.list_questions', tag=tag_item.name, subject=request.args.get('subject',''), q=search, sort=sort) }}"
+         class="px-2.5 py-1 rounded-full text-xs {{ 'bg-secondary-container text-on-secondary-container' if request.args.get('tag','').lower() == tag_item.name.lower() else 'bg-surface-container text-on-surface-variant hover:text-primary' }}">#{{ tag_item.name }}</a>
+      {% endfor %}
+    {% endif %}
+  </div>
 
   <div class="grid grid-cols-1 md:grid-cols-3 gap-md">
-    {% for q in questions %}
+    {% for q, answer_count in questions %}
     <article class="bg-surface-container-lowest border border-[#E2E8F0] rounded-xl p-md card-shadow card-hover-shadow transition-all duration-300 flex flex-col gap-sm">
       <div class="flex items-center gap-sm">
           {% if q.is_anonymous %}
@@ -48,19 +72,35 @@
       {% if q.tags %}
       <div class="flex flex-wrap gap-xs">
         {% for tag in q.tags %}
-        <span class="bg-surface-container text-on-surface-variant text-xs px-2 py-0.5 rounded-full">#{{ tag.name }}</span>
+        <a href="{{ url_for('qa.list_questions', tag=tag.name) }}" class="bg-surface-container text-on-surface-variant hover:text-primary text-xs px-2 py-0.5 rounded-full">#{{ tag.name }}</a>
         {% endfor %}
       </div>
       {% endif %}
 
       <div class="flex items-center gap-md text-on-surface-variant text-xs mt-auto pt-sm border-t border-surface-variant">
-        <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[16px]">chat_bubble_outline</span>{{ q.answers.count() }} Answers</span>
+        <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[16px]">chat_bubble_outline</span>{{ answer_count }} Answers</span>
         <span class="flex items-center gap-1"><span class="material-symbols-outlined text-[16px]">arrow_upward</span>{{ q.upvotes }}</span>
       </div>
     </article>
     {% else %}
-    <p class="text-on-surface-variant col-span-3">No questions yet — be the first to ask one.</p>
+    <div class="col-span-full rounded-xl border border-outline-variant bg-surface-container-lowest p-xl text-center">
+      <span class="material-symbols-outlined text-4xl text-on-surface-variant">forum</span>
+      <p class="mt-sm font-headline-md text-on-surface">No questions match those filters</p>
+      <p class="mt-xs text-on-surface-variant">Try another search or start a new discussion.</p>
+    </div>
     {% endfor %}
   </div>
+
+  {% if question_page.pages > 1 %}
+  <nav class="flex justify-center items-center gap-sm" aria-label="Question pages">
+    {% if question_page.has_prev %}
+    <a class="rounded-lg border border-outline-variant px-md py-sm text-primary" href="{{ url_for('qa.list_questions', page=question_page.prev_num, q=search, subject=request.args.get('subject',''), sort=sort, tag=request.args.get('tag','')) }}">Previous</a>
+    {% endif %}
+    <span class="text-sm text-on-surface-variant">Page {{ question_page.page }} of {{ question_page.pages }}</span>
+    {% if question_page.has_next %}
+    <a class="rounded-lg border border-outline-variant px-md py-sm text-primary" href="{{ url_for('qa.list_questions', page=question_page.next_num, q=search, subject=request.args.get('subject',''), sort=sort, tag=request.args.get('tag','')) }}">Next</a>
+    {% endif %}
+  </nav>
+  {% endif %}
 </main>
 {% endblock %}

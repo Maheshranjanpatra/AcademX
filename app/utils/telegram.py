@@ -49,7 +49,7 @@ def send_telegram_message(text: str, chat_id: str | None = None) -> bool:
         r.raise_for_status()
         return True
     except requests.RequestException as e:
-        logger.error("Telegram send failed: %s", e)
+        logger.error("Telegram send failed (%s).", type(e).__name__)
         return False
 
 
