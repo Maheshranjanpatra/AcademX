@@ -70,116 +70,173 @@
 </main>
 {% endblock %}
 
+
 {% block scripts %}
 <script>
-  (function () {
+(function () {
     const MAX_BYTES = {{ MAX_UPLOAD_MB }} * 1024 * 1024;
     const fileInput = document.getElementById('matFileInput');
-    const info      = document.getElementById('matFileInfo');
+    const info = document.getElementById('matFileInfo');
     const submitBtn = document.getElementById('matSubmitBtn');
     const form = document.getElementById('uploadForm');
     const urlInput = document.getElementById('{{ form.file_url.id }}');
+
     const progressWrap = document.getElementById('uploadProgressWrap');
     const progress = document.getElementById('uploadProgress');
     const progressText = document.getElementById('uploadProgressText');
     const progressPercent = document.getElementById('uploadProgressPercent');
     const message = document.getElementById('uploadMessage');
-    let dirty = false;
+
     let submitting = false;
+    let dirty = false;
     let uploadSucceeded = false;
 
     form.addEventListener('input', () => { dirty = true; });
     form.addEventListener('change', () => { dirty = true; });
+
     window.addEventListener('beforeunload', event => {
-      if (dirty && !uploadSucceeded && !submitting) {
-        event.preventDefault();
-        event.returnValue = '';
-      }
-    });
-
-    fileInput.addEventListener('change', function (e) {
-      const file = e.target.files[0];
-      if (!file) {
-        info.style.display = 'none';
-        submitBtn.disabled = false;
-        submitBtn.style.opacity = '1';
-        return;
-      }
-      const sizeMB = (file.size / 1024 / 1024).toFixed(2);
-      info.style.display = 'block';
-
-      if (file.size > MAX_BYTES) {
-        info.textContent = `File is too large (${sizeMB} MB). Max allowed is {{ MAX_UPLOAD_MB }} MB.`;
-        info.style.color = '#b91c1c';
-        submitBtn.disabled = true;
-        submitBtn.style.opacity = '0.5';
-      } else {
-        info.textContent = `${file.name} (${sizeMB} MB)`;
-        info.style.color = '#0b7e5a';
-        submitBtn.disabled = false;
-        submitBtn.style.opacity = '1';
-      }
-    });
-
-    form.addEventListener('submit', event => {
-      event.preventDefault();
-      if (submitting) return;
-      if (!!fileInput.files.length === !!urlInput.value.trim()) {
-        message.textContent = 'Choose either one file or one HTTPS link, not both.';
-        message.className = 'text-sm text-error';
-        message.classList.remove('hidden');
-        return;
-      }
-      submitting = true;
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Uploading…';
-      progressWrap.classList.remove('hidden');
-      message.classList.add('hidden');
-
-      const xhr = new XMLHttpRequest();
-      xhr.open('POST', form.action);
-      xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
-      xhr.upload.addEventListener('progress', event => {
-        if (!event.lengthComputable) return;
-        const percent = Math.round(event.loaded / event.total * 100);
-        progress.value = percent;
-        progressPercent.textContent = `${percent}%`;
-        progressText.textContent = percent === 100 ? 'Processing and saving…' : 'Uploading…';
-      });
-      xhr.addEventListener('load', () => {
-        submitting = false;
-        let result;
-        try { result = JSON.parse(xhr.responseText); }
-        catch { result = { error: 'The server returned an unexpected response. Please retry.' }; }
-        if (xhr.status >= 200 && xhr.status < 300 && result.success) {
-          uploadSucceeded = true;
-          dirty = false;
-          progress.value = 100;
-          progressPercent.textContent = '100%';
-          progressText.textContent = 'Upload complete';
-          message.textContent = result.message;
-          message.className = `text-sm ${result.conversion_failed ? 'text-on-surface-variant' : 'text-secondary'}`;
-          message.classList.remove('hidden');
-          window.location.assign(result.redirect);
-          return;
+        if (dirty && !uploadSucceeded && !submitting) {
+            event.preventDefault();
+            event.returnValue = '';
         }
-        const details = result.errors ? Object.values(result.errors).flat().join(' ') : result.error;
-        message.textContent = details || 'Upload failed. Please review the form and try again.';
-        message.className = 'text-sm text-error';
-        message.classList.remove('hidden');
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Upload';
-      });
-      xhr.addEventListener('error', () => {
-        submitting = false;
-        message.textContent = 'Network error while uploading. Check your connection and retry.';
-        message.className = 'text-sm text-error';
-        message.classList.remove('hidden');
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Upload';
-      });
-      xhr.send(new FormData(form));
     });
-  })();
+
+    fileInput.addEventListener('change', function () {
+        const file = this.files[0];
+
+        if (!file) {
+            info.style.display = 'none';
+            submitBtn.disabled = false;
+            submitBtn.style.opacity = '1';
+            return;
+        }
+
+        const sizeMB = (file.size / 1024 / 1024).toFixed(2);
+        info.style.display = 'block';
+
+        if (file.size > MAX_BYTES) {
+            info.textContent =
+                `File is too large (${sizeMB} MB). Max allowed is {{ MAX_UPLOAD_MB }} MB.`;
+            info.style.color = '#b91c1c';
+            submitBtn.disabled = true;
+            submitBtn.style.opacity = '0.5';
+        } else {
+            info.textContent = `${file.name} (${sizeMB} MB)`;
+            info.style.color = '#0b7e5a';
+            submitBtn.disabled = false;
+            submitBtn.style.opacity = '1';
+        }
+    });
+
+    function showError(text) {
+        submitting = false;
+
+        AcademXSpinner.upload.error('Upload failed. Please try again.');
+
+        message.textContent = text;
+        message.className = 'text-sm text-error';
+        message.classList.remove('hidden');
+
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Upload';
+
+        setTimeout(() => AcademXSpinner.upload.hide(), 1800);
+    }
+
+    form.addEventListener('submit', function (event) {
+        event.preventDefault();
+
+        if (submitting) return;
+
+        if (!!fileInput.files.length === !!urlInput.value.trim()) {
+            message.textContent =
+                'Choose either one file or one HTTPS link, not both.';
+            message.className = 'text-sm text-error';
+            message.classList.remove('hidden');
+            return;
+        }
+
+        submitting = true;
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Uploading...';
+
+        progressWrap.classList.remove('hidden');
+        message.classList.add('hidden');
+
+        // Show the existing full-screen AcademX upload animation.
+        AcademXSpinner.upload.start('Uploading your study material...');
+
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', form.action);
+        xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+
+        xhr.upload.addEventListener('progress', event => {
+            if (!event.lengthComputable) return;
+
+            // Keep at 95% until the server finishes processing and saving.
+            const percent = Math.min(
+                95,
+                Math.round(event.loaded / event.total * 100)
+            );
+
+            AcademXSpinner.upload.progress(percent);
+
+            progress.value = percent;
+            progressPercent.textContent = `${percent}%`;
+            progressText.textContent =
+                percent >= 95 ? 'Processing and saving...' : 'Uploading...';
+        });
+
+        xhr.addEventListener('load', () => {
+            let result;
+
+            try {
+                result = JSON.parse(xhr.responseText);
+            } catch {
+                showError('Unexpected server response. Please try again.');
+                return;
+            }
+
+            if (xhr.status >= 200 && xhr.status < 300 && result.success) {
+                submitting = false;
+                uploadSucceeded = true;
+                dirty = false;
+
+                progress.value = 100;
+                progressPercent.textContent = '100%';
+                progressText.textContent = 'Upload complete';
+
+                message.textContent = result.message;
+                message.className = 'text-sm text-secondary';
+                message.classList.remove('hidden');
+
+                AcademXSpinner.upload.done('Material uploaded successfully!');
+
+                setTimeout(() => {
+                    window.location.assign(result.redirect);
+                }, 700);
+
+                return;
+            }
+
+            const details = result.errors
+                ? Object.values(result.errors).flat().join(' ')
+                : result.error;
+
+            showError(details || 'Upload failed. Please check your form.');
+        });
+
+        xhr.addEventListener('error', () => {
+            showError('Network error. Check your connection and try again.');
+        });
+
+        xhr.addEventListener('abort', () => {
+            showError('Upload was cancelled.');
+        });
+
+        xhr.send(new FormData(form));
+    });
+})();
 </script>
 {% endblock %}
+
