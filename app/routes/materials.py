@@ -8,7 +8,7 @@ from app.models.paper import Paper
 from app.models.video import Playlist
 from app.models.user import User
 from app.forms.materials import MaterialUploadForm
-from app.utils.helpers import save_file, detect_material_type, convert_docx_to_pdf, get_b2_client
+from app.utils.helpers import save_file, detect_material_type, convert_docx_to_pdf, get_b2_client, watermark_material
 from app.utils.telegram import notify_upload
 
 materials_bp = Blueprint("materials", __name__)
@@ -176,9 +176,6 @@ def upload_material():
 
     if form.validate_on_submit():
         if form.file.data:
-            form.file.data.seek(0, 2)
-            file_size_bytes = form.file.data.tell()
-            form.file.data.seek(0)
             material_type = detect_material_type(form.file.data)
             if not material_type:
                 form.file.errors.append("File signature does not match an allowed material format.")
@@ -186,7 +183,19 @@ def upload_material():
                     return jsonify(errors={"file": form.file.errors}), 422
                 return render_template("materials_upload.html", form=form), 422
             try:
-                relative_path = save_file(form.file.data, "materials")
+                watermarked = watermark_material(form.file.data, material_type)
+            except Exception:
+                current_app.logger.exception("Failed to watermark uploaded study material")
+                message = "This file could not be watermarked, so it was not uploaded. Check that it is not damaged or password-protected."
+                if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                    return jsonify(errors={"file": [message]}), 422
+                form.file.errors = [message]
+                return render_template("materials_upload.html", form=form), 422
+            watermarked.stream.seek(0, 2)
+            file_size_bytes = watermarked.stream.tell()
+            watermarked.stream.seek(0)
+            try:
+                relative_path = save_file(watermarked, "materials")
             except Exception:
                 current_app.logger.exception("Failed to save uploaded study material")
                 if request.headers.get("X-Requested-With") == "XMLHttpRequest":
@@ -196,7 +205,9 @@ def upload_material():
             preview_path = None
             if material_type == "docx":
                 try:
-                    preview_path = convert_docx_to_pdf(form.file.data, "materials")
+                    # boto3 closes the stream it uploads, so watermark a fresh copy for the preview.
+                    preview_source = watermark_material(form.file.data, material_type)
+                    preview_path = convert_docx_to_pdf(preview_source, "materials")
                 except Exception:
                     current_app.logger.exception("Failed to store DOCX preview; keeping original document")
             material = Material(

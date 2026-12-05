@@ -12,7 +12,7 @@ from app.models.material import Material
 from app.models.streak import Streak
 from app.utils.decorators import admin_required, check_session_timeout
 from app.utils.youtube import get_playlist_videos, get_playlist_details, extract_playlist_id
-from app.utils.helpers import save_file, detect_material_type, convert_docx_to_pdf
+from app.utils.helpers import save_file, detect_material_type, convert_docx_to_pdf, watermark_material
 from app.forms.admin import QuizAdminForm, QuestionAdminForm, PlaylistAdminForm, VideoAdminForm
 from app.forms.materials import MaterialUploadForm
 
@@ -882,21 +882,28 @@ def add_material():
 
     if form.validate_on_submit():
         if form.file.data:
-            form.file.data.seek(0, 2)
-            file_size_bytes = form.file.data.tell()
-            form.file.data.seek(0)
             material_type = detect_material_type(form.file.data)
             if not material_type:
                 flash("The uploaded file content does not match an allowed format.", "error")
                 return render_template("admin/material_form.html", form=form), 422
             try:
-                relative_path = save_file(form.file.data, "materials")
+                watermarked = watermark_material(form.file.data, material_type)
+            except Exception:
+                current_app.logger.exception("Failed to watermark admin-uploaded study material")
+                flash("This file could not be watermarked, so it was not uploaded. Check that it is not damaged or password-protected.", "error")
+                return render_template("admin/material_form.html", form=form), 422
+            watermarked.stream.seek(0, 2)
+            file_size_bytes = watermarked.stream.tell()
+            watermarked.stream.seek(0)
+            try:
+                relative_path = save_file(watermarked, "materials")
             except Exception:
                 current_app.logger.exception("Failed to save admin-uploaded study material")
                 flash("The material could not be stored. Please try again.", "error")
                 return render_template("admin/material_form.html", form=form), 502
             try:
-                preview_path = convert_docx_to_pdf(form.file.data, "materials") if material_type == "docx" else None
+                # boto3 closes the stream it uploads, so watermark a fresh copy for the preview.
+                preview_path = convert_docx_to_pdf(watermark_material(form.file.data, material_type), "materials") if material_type == "docx" else None
             except Exception:
                 current_app.logger.exception("Failed to store DOCX preview; keeping original document")
                 preview_path = None

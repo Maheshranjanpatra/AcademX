@@ -275,7 +275,10 @@ class GuestAuthAndModerationTests(unittest.TestCase):
                 )
             self.assertEqual(paper_response.status_code, 302)
 
-            with patch("app.routes.materials.save_file", return_value="materials/physics.pdf"):
+            with (
+                patch("app.routes.materials.watermark_material", return_value=FileStorage(stream=io.BytesIO(b"%PDF-1.4 test"), filename="physics.pdf")),
+                patch("app.routes.materials.save_file", return_value="materials/physics.pdf"),
+            ):
                 material_response = self.client.post(
                     "/materials/upload",
                     data={
